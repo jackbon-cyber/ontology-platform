@@ -1,0 +1,15 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ontology-platform
+
+ontology:
+  # 单租户部署时全部 Workspace 归属默认租户；多租户由服务端会话解析，不读客户端请求头。
+  default-tenant: default
+  model-version: ontology-v3
+
+logging:
+  level:
+    root: INFO

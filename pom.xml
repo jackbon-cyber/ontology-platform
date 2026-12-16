@@ -30,6 +30,8 @@
     <module>platform-agent</module>
     <module>platform-security</module>
     <module>platform-observability</module>
+    <!-- 可启动服务：Agent 接入的 REST + MCP 入口 -->
+    <module>platform-app</module>
   </modules>
 
   <properties>

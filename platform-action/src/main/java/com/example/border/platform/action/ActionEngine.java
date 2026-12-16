@@ -54,6 +54,18 @@ public class ActionEngine {
   }
 
   /**
+   * 当前审批工作流。
+   *
+   * <p>高风险执行时审批单由引擎创建；审批人必须在同一实例上批准，
+   * 否则 approveAndExecute 会拒绝执行。暴露工作流是为了让编排层完成人工审批环节。
+   *
+   * @return 引擎持有的审批工作流
+   */
+  public ApprovalWorkflow approvals() {
+    return approvals;
+  }
+
+  /**
    * 审批通过后执行。
    *
    * @param approvalId 审批单 id

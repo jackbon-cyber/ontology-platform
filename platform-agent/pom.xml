@@ -35,6 +35,21 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-runtime</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-logic</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.example.border</groupId>
+      <artifactId>platform-integration</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
       <scope>test</scope>

@@ -60,6 +60,24 @@ public class TraceContextPropagator {
     Span current = Span.current();
     return new TraceLogContext(
         current.getSpanContext().getTraceId(),
-        current.getSpanContext().getSpanId());
+        current.getSpanContext().getSpanId(),
+        null,
+        null);
+  }
+
+  /**
+   * 带租户维度的日志上下文。
+   *
+   * @param tenantId    租户标识
+   * @param workspaceId Workspace 标识
+   * @return 日志字段
+   */
+  public TraceLogContext currentLogContext(String tenantId, String workspaceId) {
+    Span current = Span.current();
+    return new TraceLogContext(
+        current.getSpanContext().getTraceId(),
+        current.getSpanContext().getSpanId(),
+        tenantId,
+        workspaceId);
   }
 }

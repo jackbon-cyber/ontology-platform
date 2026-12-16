@@ -124,6 +124,25 @@ class TraceContextTest {
   }
 
   @Test
+  @DisplayName("日志 MDC 同时携带 trace、tenant 与 workspace")
+  void logContextCarriesTenantAndWorkspace() {
+    TraceLogContext context =
+        TraceLogContext.of("trace-123", "span-456", "tenant-a", "ws-a");
+
+    assertThat(context.asMap())
+        .containsEntry("trace_id", "trace-123")
+        .containsEntry("tenant_id", "tenant-a")
+        .containsEntry("workspace_id", "ws-a");
+  }
+
+  @Test
+  @DisplayName("未提供租户时不输出空字段")
+  void logContextOmitsMissingTenant() {
+    assertThat(TraceLogContext.of("t", "s").asMap())
+        .doesNotContainKeys("tenant_id", "workspace_id");
+  }
+
+  @Test
   @DisplayName("包装器在传播上下文的同时返回值")
   void wrapperPropagatesContextAndReturnsValue() {
     Fixture fixture = tracer();

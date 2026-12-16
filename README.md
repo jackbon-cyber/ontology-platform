@@ -182,6 +182,14 @@ action_status=SUCCEEDED
 | POST | `/api/actions/execute` | 执行动作（高风险先审批） |
 | GET | `/api/mcp/tools` | 列出 MCP 标准工具 |
 | POST | `/api/mcp/call` | 调用 MCP 工具 |
+| GET | `/api/model/object-types` | Studio 左栏：对象类型列表 |
+| GET | `/api/model/object-types/{id}` | Studio 中栏：对象类型详情 |
+| GET | `/api/model/validation` | Studio 右栏：模型校验 |
+| GET | `/api/model/publish-preview` | Studio 右栏：发布前变更与影响 |
+| POST | `/api/model/object-types/{id}/properties` | 覆盖某对象类型的属性 |
+| POST | `/api/model/publish` | 将当前草稿发布为基线版本 |
+
+> `/api/model/*` 均支持 `?workspace=<id>` 参数，默认 `ws-a`；模型按 Workspace 隔离。
 
 ### 4. 前端
 
@@ -193,6 +201,26 @@ npm test
 npm run build
 npx vite preview
 ```
+
+前端通过 REST 调用后端，地址由环境变量注入（默认 `http://127.0.0.1:8080`、Workspace `ws-a`）：
+
+```powershell
+# 先后端：java -jar platform-app\target\platform-app-0.1.0-SNAPSHOT-exec.jar --server.port=18080
+# 再前端：把 API 地址指向后端
+$env:VITE_API_BASE_URL="http://127.0.0.1:18080"
+$env:VITE_WORKSPACE_ID="ws-a"
+cd studio-web; npx vite --port 15173
+```
+
+浏览器打开 `http://localhost:15173/` 后可验证：
+
+- 左栏列出对象类型（来自 `/api/model/object-types`）；
+- 点击某项，中栏显示标识、名称与属性数（来自 `/api/model/object-types/{id}`）；
+- 右栏显示校验结果（`/api/model/validation`），有错误时点条目可跳到对应对象；
+- 点击「发布确认」弹出变更摘要与受影响清单（`/api/model/publish-preview`）。
+
+> 后端已开启 CORS（`WebCorsConfiguration`，仅放行本机来源）。
+> 前端 `fetch` 必须在构造时绑定 `globalThis`，否则浏览器会抛 `Illegal invocation`。
 
 ### 5. 只跑 13 步业务闭环场景
 

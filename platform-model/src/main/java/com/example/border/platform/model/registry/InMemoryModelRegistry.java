@@ -1,6 +1,7 @@
 package com.example.border.platform.model.registry;
 
 import com.example.border.platform.model.WorkspaceId;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +29,9 @@ public class InMemoryModelRegistry {
   /** 每个 Workspace 各版本的状态。 */
   private final Map<WorkspaceId, Map<String, ModelLifecycleState>> statesByWorkspace =
       new LinkedHashMap<>();
+
+  /** 状态转换审计流水，只在 Workspace 内可见。 */
+  private final List<ModelAuditEntry> auditLog = new ArrayList<>();
 
   /**
    * 注册一个新版本，初始状态为 {@link ModelLifecycleState#DRAFT}。
@@ -64,12 +68,52 @@ public class InMemoryModelRegistry {
    * @throws IllegalModelTransitionException 跳转非法
    */
   public void transition(WorkspaceId workspace, String version, ModelLifecycleState target) {
+    transition(workspace, version, target, "system", null);
+  }
+
+  /**
+   * 按状态机推进某版本，并记录审计信息。
+   *
+   * <p>操作者与原因作为参数传入，而不是存在字段里：注册表是共享单例，
+   * 用可变字段会让并发请求互相覆盖对方的审计信息。
+   *
+   * @param workspace 所属 Workspace
+   * @param version   版本号
+   * @param target    目标状态
+   * @param operator  操作者
+   * @param reason    操作说明
+   * @throws IllegalArgumentException 版本不存在
+   * @throws IllegalModelTransitionException 跳转非法
+   */
+  public void transition(
+      WorkspaceId workspace,
+      String version,
+      ModelLifecycleState target,
+      String operator,
+      String reason) {
     ModelLifecycleState current = stateOf(workspace, version);
     current.requireTransitionTo(target);
     statesByWorkspace.get(workspace).put(version, target);
     if (target.servable()) {
       servableByWorkspace.put(workspace, version);
     }
+    // 审计在状态落定之后写入：记录的是「已发生」而不是「打算发生」。
+    auditLog.add(new ModelAuditEntry(
+        workspace, version, current, target, operator, Instant.now(), reason));
+  }
+
+  /** 某 Workspace 的全部审计记录，按发生顺序。 */
+  public List<ModelAuditEntry> auditTrail(WorkspaceId workspace) {
+    return auditLog.stream()
+        .filter(entry -> entry.workspace().equals(workspace))
+        .toList();
+  }
+
+  /** 某版本的全部审计记录。 */
+  public List<ModelAuditEntry> auditTrail(WorkspaceId workspace, String version) {
+    return auditTrail(workspace).stream()
+        .filter(entry -> entry.version().equals(version))
+        .toList();
   }
 
   /**

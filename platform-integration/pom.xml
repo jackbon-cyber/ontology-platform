@@ -19,6 +19,27 @@
       <groupId>com.example.border</groupId>
       <artifactId>ontology-core</artifactId>
     </dependency>
+
+    <!--
+      关系型驱动声明为 runtime：连接器代码只依赖 java.sql 与 javax.sql.DataSource，
+      不在编译期绑定任何厂商 API，新增数据源时无需改动本模块的 Java 代码。
+    -->
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+
     <dependency>
       <groupId>com.tngtech.archunit</groupId>
       <artifactId>archunit-junit5</artifactId>

@@ -227,6 +227,9 @@ EXIT_CODE=0
 TENANT PERFORMANCE CHECK: PASSED
 ```
 
+> 验收脚本可重复执行：每次运行前会先撤销并重建 `app_user` 角色与授权，
+> 因此可以在同一数据库上反复验证，不会因残留授权而失败。
+
 容器可用 `$env:ONTOLOGY_PG_CONTAINER` 覆盖默认名 `ontology-pg`。
 
 ### 7. 发布到 GitHub

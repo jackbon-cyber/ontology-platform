@@ -88,7 +88,17 @@ BEGIN
 END $$;
 
 -- 6. 应用角色不是表属主，也不是超级用户/ BYPASSRLS。
-DROP ROLE IF EXISTS app_user;
+-- 先撤销旧授权再删角色，保证脚本可重复执行（首次运行时角色不存在，IF EXISTS 兜住）。
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
+    REVOKE ALL ON object_instance FROM app_user;
+    REVOKE ALL ON workspace FROM app_user;
+    REVOKE ALL ON SCHEMA public FROM app_user;
+    DROP OWNED BY app_user;
+    DROP ROLE app_user;
+  END IF;
+END $$;
 CREATE ROLE app_user LOGIN PASSWORD 'app';
 GRANT SELECT, INSERT, UPDATE, DELETE ON object_instance TO app_user;
 GRANT SELECT ON workspace TO app_user;

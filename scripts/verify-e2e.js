@@ -22,6 +22,7 @@ function run(label, command, args, cwd) {
 run('后端全量单测 + 13 步 IT', 'mvn', ['-o', 'verify'], root);
 run('Studio 类型检查', 'npm', ['run', 'typecheck'], resolve(root, 'studio-web'));
 run('Studio 单测', 'npm', ['test'], resolve(root, 'studio-web'));
+run('Studio 前后端浏览器联调', 'npm', ['run', 'e2e'], resolve(root, 'studio-web'));
 run('Python SDK 单测', 'python', ['-m', 'unittest', 'discover', '-s', 'tests'],
   resolve(root, 'platform-agent/sdk/python'));
 

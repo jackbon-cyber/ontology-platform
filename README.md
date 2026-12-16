@@ -219,8 +219,18 @@ cd studio-web; npx vite --port 15173
 - 右栏显示校验结果（`/api/model/validation`），有错误时点条目可跳到对应对象；
 - 点击「发布确认」弹出变更摘要与受影响清单（`/api/model/publish-preview`）。
 
+上面的浏览器操作已脚本化，可一键复跑（自动拉起后端与前端、真实点击、失败即非 0 退出）：
+
+```powershell
+cd studio-web
+npm run e2e
+```
+
+成功标志：`STUDIO E2E: ALL CHECKS PASSED`，截图保存在 `target/e2e-screenshots/studio-e2e.png`。
+
 > 后端已开启 CORS（`WebCorsConfiguration`，仅放行本机来源）。
 > 前端 `fetch` 必须在构造时绑定 `globalThis`，否则浏览器会抛 `Illegal invocation`。
+> Vite 在 Windows 上默认只监听 IPv6 `::1`；联调脚本显式使用 `--host 127.0.0.1`，避免浏览器解析到 IPv4 时连接被拒。
 
 ### 5. 只跑 13 步业务闭环场景
 

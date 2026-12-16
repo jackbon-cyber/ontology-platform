@@ -1,0 +1,54 @@
+# 构建产物
+target/
+dist/
+build/
+out/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# 前端
+node_modules/
+.vite/
+coverage/
+*.tsbuildinfo
+pnpm-lock.yaml.bak
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 运行时数据
+*.log
+logs/
+data/
+.chroma-data/
+h2/
+*.mv.db
+*.trace.db
+
+# 环境与密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Maven 本地缓存（若使用项目内仓库）
+.mvn/repository/
+
+# 临时
+tmp/
+temp/
+*.tmp
+*.bak

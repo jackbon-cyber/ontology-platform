@@ -16,6 +16,9 @@ const studioDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(studioDir, '..');
 const targetDir = join(repoRoot, 'platform-app', 'target');
 
+/** 浏览器固定目录：默认的临时缓存目录每次运行都变，会导致时好时坏。 */
+const BROWSERS_DIR = join(repoRoot, '.playwright-browsers');
+
 const BACKEND_PORT = 18080;
 const FRONTEND_PORT = 15173;
 const WORKSPACE = 'ws-e2e';
@@ -125,9 +128,26 @@ async function updateProperties(objectType, properties) {
   }
 }
 
+/** 在固定目录里定位 headless shell；缺失时给出明确的安装命令。 */
+function resolveHeadlessShell() {
+  const candidates = existsSync(BROWSERS_DIR)
+    ? readdirSync(BROWSERS_DIR).filter((name) => name.startsWith('chromium_headless_shell-'))
+    : [];
+  for (const dir of candidates) {
+    const exe = join(BROWSERS_DIR, dir, 'chrome-win', 'headless_shell.exe');
+    if (existsSync(exe)) {
+      return exe;
+    }
+  }
+  throw new Error(
+    '找不到 Chromium headless shell，请先执行：'
+      + 'npm --prefix studio-web exec playwright install chromium',
+  );
+}
+
 /** 浏览器内的完整验收流程。 */
 async function runBrowserChecks() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: resolveHeadlessShell() });
   const page = await browser.newPage();
   const failures = [];
   page.on('pageerror', (error) => failures.push(`页面异常：${error.message}`));

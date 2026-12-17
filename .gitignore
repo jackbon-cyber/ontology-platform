@@ -9,6 +9,8 @@ out/
 
 # 前端
 node_modules/
+# Playwright 浏览器二进制：体积大且可重新下载，不入库
+.playwright-browsers/
 .vite/
 coverage/
 *.tsbuildinfo

@@ -186,10 +186,31 @@ action_status=SUCCEEDED
 | GET | `/api/model/object-types/{id}` | Studio 中栏：对象类型详情 |
 | GET | `/api/model/validation` | Studio 右栏：模型校验 |
 | GET | `/api/model/publish-preview` | Studio 右栏：发布前变更与影响 |
-| POST | `/api/model/object-types/{id}/properties` | 覆盖某对象类型的属性 |
+| POST | `/api/model/object-types/{id}/properties` | 覆盖某对象类型的属性，或新增单个属性 |
+| PUT | `/api/model/object-types/{id}/properties/{name}` | 修改属性类型 |
+| DELETE | `/api/model/object-types/{id}/properties/{name}` | 删除属性；被规则/智能体引用时返回 409 并列出依赖方 |
+| GET/POST | `/api/model/relationship-types` | 关系类型列表 / 新建或更新 |
+| GET/DELETE | `/api/model/relationship-types/{id}` | 关系类型详情 / 删除 |
+| POST | `/api/model/relationship-instances` | 录入关系实例（两端对象必须存在） |
+| GET | `/api/model/relationship-instances?objectId=` | 按对象查询关系实例 |
+| GET | `/api/model/relationship-graph` | 图视图：对象类型节点 + 关系类型边 |
+| GET/POST | `/api/model/events` | 事件定义列表 / 新建（重名 409） |
+| GET | `/api/model/events/{id}` | 事件定义详情 |
+| PUT | `/api/model/events/{id}/payload` | 合并修改载荷 Schema |
+| POST | `/api/model/events/{id}/publish` | 发布一次事件 |
+| GET | `/api/model/events/{id}/publications` | 事件发布记录 |
+| GET | `/api/model/rules` | 规则列表 |
+| PUT | `/api/model/rules/{name}` | 修改规则表达式（语法非法 400，原值不变） |
+| POST | `/api/model/rules/{name}/evaluate` | 用给定事实评估规则 |
+| GET | `/api/model/actions` | 可执行动作清单 |
+| POST | `/api/model/actions/{id}/execute` | 触发动作（需幂等键） |
 | POST | `/api/model/publish` | 将当前草稿发布为基线版本 |
 
 > `/api/model/*` 均支持 `?workspace=<id>` 参数，默认 `ws-a`；模型按 Workspace 隔离。
+
+> **写操作需要身份**：`POST/PUT/DELETE /api/model/*` 统一经过 RBAC 拦截器，
+> 请求头需带 `X-Actor-Role: editor`（或 `admin`）与 `X-Actor-Id`，否则返回 403。
+> 读操作（GET）不需要。错误响应统一为 `{"status": 400, "message": "..."}`。
 
 ### 4. 前端
 
@@ -214,8 +235,9 @@ cd studio-web; npx vite --port 15173
 
 浏览器打开 `http://localhost:15173/` 后可验证：
 
-- 左栏列出对象类型（来自 `/api/model/object-types`）；
+- 左栏列出对象类型（来自 `/api/model/object-types`）；后端不可达时显示错误态与「重试」，而不是空列表；
 - 点击某项，中栏显示标识、名称与属性数（来自 `/api/model/object-types/{id}`）；
+- 中栏标签页覆盖本体的五要素：**对象与属性**、**关系**、**关系图**（`@xyflow/react` 渲染）、**事件**、**规则与动作**；
 - 右栏显示校验结果（`/api/model/validation`），有错误时点条目可跳到对应对象；
 - 点击「发布确认」弹出变更摘要与受影响清单（`/api/model/publish-preview`）。
 
@@ -227,6 +249,32 @@ npm run e2e
 ```
 
 成功标志：`STUDIO E2E: ALL CHECKS PASSED`，截图保存在 `target/e2e-screenshots/studio-e2e.png`。
+
+### 5. Studio 五要素持久化验收（真实 PostgreSQL）
+
+`002_studio_entities.sql` 建立关系类型、关系实例、事件定义与事件发布四张表，
+并沿用 001 的租户 RLS 策略。两条验收路径：
+
+```powershell
+# 路径 1：SQL 层断言（约束、RLS、只追加、可重复执行）
+docker run -d --name ontology-pg -e POSTGRES_PASSWORD=postgres `
+  -e POSTGRES_DB=ontology -p 55432:5432 postgres:16
+# 依次执行 001、002，再执行验收脚本
+docker cp platform-model\src\main\resources\migrations\001_tenant_isolation.sql ontology-pg:/m1.sql
+docker cp platform-model\src\main\resources\migrations\002_studio_entities.sql ontology-pg:/m2.sql
+docker cp scripts\studio-persistence-e2e.sql ontology-pg:/e2e.sql
+docker exec ontology-pg psql -U postgres -d ontology -v ON_ERROR_STOP=1 -f /m1.sql
+docker exec ontology-pg psql -U postgres -d ontology -v ON_ERROR_STOP=1 -f /m2.sql
+docker exec ontology-pg psql -U postgres -d ontology -v ON_ERROR_STOP=1 -f /e2e.sql
+
+# 路径 2：JDBC 仓储与内存实现跑同一套契约
+$env:ONTOLOGY_PG_URL="jdbc:postgresql://127.0.0.1:55432/ontology"
+$env:ONTOLOGY_PG_USER="postgres"; $env:ONTOLOGY_PG_PASSWORD="postgres"
+mvn -o verify -pl platform-model
+```
+
+成功标志：SQL 层输出 `STUDIO PERSISTENCE E2E: ALL ASSERTIONS PASSED`；
+未配置 `ONTOLOGY_PG_URL` 时 JDBC 契约测试自动跳过而不是失败。
 
 > 后端已开启 CORS（`WebCorsConfiguration`，仅放行本机来源）。
 > 前端 `fetch` 必须在构造时绑定 `globalThis`，否则浏览器会抛 `Illegal invocation`。

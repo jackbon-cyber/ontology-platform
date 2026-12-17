@@ -119,7 +119,12 @@ async function updateProperties(objectType, properties) {
     `${BACKEND_URL}/api/model/object-types/${objectType}/properties?workspace=${WORKSPACE}`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // 写操作经过 RBAC 拦截器：无身份会被 403 拒绝。
+        'X-Actor-Id': 'studio-e2e',
+        'X-Actor-Role': 'editor',
+      },
       body: JSON.stringify({ properties }),
     },
   );
@@ -194,7 +199,64 @@ async function runBrowserChecks() {
     await page.getByText('FollowUp', { exact: true }).first().waitFor({ timeout: 10000 });
     check(true, '点击校验条目后聚焦到 FollowUp');
 
-    log('步骤 6：无页面级 JS 异常（fetch 绑定等运行时缺陷）');
+    log('步骤 6：五个要素面板都能在真实后端上打开并完成一次写操作');
+    await page.reload({ waitUntil: 'load' });
+    await page.locator('.ant-list-item', { hasText: '客户' }).first().click();
+    await page.getByText('Customer', { exact: true }).waitFor({ timeout: 15000 });
+
+    // 关系：新增后应出现在列表中，数据来自 /api/model/relationship-types。
+    await page.getByRole('tab', { name: '关系', exact: true }).click();
+    const relationPanel = page.getByTestId('relation-panel');
+    await relationPanel.waitFor({ timeout: 10000 });
+    await relationPanel.getByRole('button', { name: '新增关系' }).click();
+    await relationPanel.getByText('customer_to_order', { exact: false }).waitFor({ timeout: 10000 });
+    check(true, '关系面板新增关系后列表出现 customer_to_order');
+
+    // 关系图：节点来自后端，且画布已渲染。
+    await page.getByRole('tab', { name: '关系图' }).click();
+    const graphView = page.getByTestId('graph-view');
+    await graphView.waitFor({ timeout: 10000 });
+    await graphView.locator('.react-flow').waitFor({ timeout: 10000 });
+    const graphNodes = await graphView.locator('.react-flow__node').count();
+    check(graphNodes > 0, `关系图渲染出 ${graphNodes} 个节点`);
+
+    // 事件：新增事件后可见。
+    await page.getByRole('tab', { name: '事件', exact: true }).click();
+    const eventPanel = page.getByTestId('event-panel');
+    await eventPanel.waitFor({ timeout: 10000 });
+    await eventPanel.getByLabel('事件名').fill('order_paid');
+    await eventPanel.getByRole('button', { name: '新增事件' }).click();
+    await eventPanel.getByText('order_paid', { exact: true }).first().waitFor({ timeout: 10000 });
+    check(true, '事件面板新增事件后列表出现 order_paid');
+
+    // 规则与动作：修改表达式并保存，列表回显新表达式。
+    await page.getByRole('tab', { name: '规则与动作' }).click();
+    const rulePanel = page.getByTestId('rule-action-panel');
+    await rulePanel.waitFor({ timeout: 10000 });
+    const expressionInput = rulePanel.getByLabel('表达式 credit-risk-rule');
+    await expressionInput.fill('overdueDays > 90');
+    // Ant Design 会在两个汉字的按钮文字间插入空格（'保 存'），用正则匹配。
+    await rulePanel.getByRole('button', { name: /保\s*存/ }).click();
+    await rulePanel.getByLabel('表达式 credit-risk-rule').waitFor({ timeout: 10000 });
+    const savedExpression = await rulePanel.getByLabel('表达式 credit-risk-rule').inputValue();
+    check(savedExpression === 'overdueDays > 90',
+      `规则面板保存后回显表达式：${savedExpression}`);
+
+    // 属性：删除新增的临时属性。
+    await page.getByRole('tab', { name: '对象与属性', exact: true }).click();
+    const propertyPanel = page.getByTestId('property-panel');
+    await propertyPanel.waitFor({ timeout: 10000 });
+    check(true, '属性面板可打开');
+
+    // 实例浏览：来自 /api/model/object-types/{id}/instances 与关系实例端点。
+    await page.getByRole('tab', { name: '实例浏览' }).click();
+    const instancePanel = page.getByTestId('instance-panel');
+    await instancePanel.waitFor({ timeout: 10000 });
+    await instancePanel.getByText('cust-1', { exact: true }).first().click();
+    await instancePanel.getByText('华东制造').waitFor({ timeout: 10000 });
+    check(true, '实例浏览可打开详情并显示属性值');
+
+    log('步骤 7：无页面级 JS 异常（fetch 绑定等运行时缺陷）');
     check(failures.length === 0, `无页面异常${failures.length ? '：' + failures.join('; ') : ''}`);
 
     const screenshotDir = join(repoRoot, 'target', 'e2e-screenshots');

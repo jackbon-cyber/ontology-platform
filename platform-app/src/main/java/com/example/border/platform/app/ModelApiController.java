@@ -15,13 +15,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Studio 建模工作台使用的模型 REST 端点。
@@ -188,25 +193,112 @@ public class ModelApiController {
   }
 
   /**
-   * 维护端点：覆盖某对象类型的属性，供联调与前端编辑使用。
+   * 属性维护端点，支持两种请求体形状：
+   *
+   * <ul>
+   *   <li>{@code {"properties": {"name": "string"}}}：整体覆盖该对象类型的属性表（旧行为，保持兼容）；
+   *   <li>{@code {"name": "vipLevel", "type": "string"}}：新增或更新单个属性。
+   * </ul>
+   *
+   * <p>为什么用请求体形状而不是新增路径来区分：既有调用方与测试已经在用覆盖语义，
+   * 换路径会破坏它们；而单个属性的增改是界面上最常用的操作，值得同一入口支持。
    *
    * @param id        对象类型标识
-   * @param body      属性表 {@code {"properties": {"name": "string"}}}
+   * @param body      请求体
    * @param workspace Workspace 标识
    * @return 写入后的属性表
+   * @throws ResponseStatusException 缺少属性名或类型时 400
    */
   @PostMapping("/object-types/{id}/properties")
   public Map<String, String> updateProperties(
       @PathVariable("id") String id,
       @RequestBody final Map<String, Object> body,
       @RequestParam(name = "workspace", required = false, defaultValue = DEFAULT_WORKSPACE) final String workspace) {
-    Object raw = body.get("properties");
-    Map<String, String> properties = new LinkedHashMap<>();
-    if (raw instanceof Map<?, ?> map) {
-      map.forEach((key, value) -> properties.put(String.valueOf(key), String.valueOf(value)));
+    Map<String, Map<String, String>> draft = draft(workspace);
+    if (body.containsKey("properties")) {
+      Object raw = body.get("properties");
+      Map<String, String> properties = new LinkedHashMap<>();
+      if (raw instanceof Map<?, ?> map) {
+        map.forEach((key, value) -> properties.put(String.valueOf(key), String.valueOf(value)));
+      }
+      draft.put(id, properties);
+      return properties;
     }
-    draft(workspace).put(id, properties);
+
+    String name = body.get("name") == null ? null : String.valueOf(body.get("name"));
+    String type = body.get("type") == null ? null : String.valueOf(body.get("type"));
+    if (name == null || name.isBlank() || type == null || type.isBlank()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "属性名与类型不能为空");
+    }
+    Map<String, String> properties =
+        draft.computeIfAbsent(id, key -> new LinkedHashMap<>());
+    properties.put(name, type);
     return properties;
+  }
+
+  /**
+   * 修改单个属性的类型。
+   *
+   * @param id        对象类型标识
+   * @param name      属性名
+   * @param body      {@code {"type": "integer"}}
+   * @param workspace Workspace 标识
+   * @return 更新后的属性表
+   * @throws ResponseStatusException 对象类型或属性不存在时 404，类型为空时 400
+   */
+  @PutMapping("/object-types/{id}/properties/{name}")
+  public Map<String, String> updatePropertyType(
+      @PathVariable("id") String id,
+      @PathVariable("name") String name,
+      @RequestBody final Map<String, Object> body,
+      @RequestParam(name = "workspace", required = false, defaultValue = DEFAULT_WORKSPACE) final String workspace) {
+    Map<String, String> properties = draft(workspace).get(id);
+    if (properties == null || !properties.containsKey(name)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "属性不存在");
+    }
+    String type = body.get("type") == null ? null : String.valueOf(body.get("type"));
+    if (type == null || type.isBlank()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "类型不能为空");
+    }
+    properties.put(name, type);
+    return properties;
+  }
+
+  /**
+   * 删除单个属性。
+   *
+   * <p>被依赖图引用时拒绝：依赖图里登记的是属性全名（{@code Customer.creditLevel}），
+   * 删除后引用它的规则或动作会在运行时才炸，代价远高于此处拒绝。
+   *
+   * @param id        对象类型标识
+   * @param name      属性名
+   * @param workspace Workspace 标识
+   * @return 空响应
+   * @throws ResponseStatusException 属性不存在时 404，被引用时 409
+   */
+  @DeleteMapping("/object-types/{id}/properties/{name}")
+  public ResponseEntity<Map<String, Object>> deleteProperty(
+      @PathVariable("id") String id,
+      @PathVariable("name") String name,
+      @RequestParam(name = "workspace", required = false, defaultValue = DEFAULT_WORKSPACE) final String workspace) {
+    Map<String, String> properties = draft(workspace).get(id);
+    if (properties == null || !properties.containsKey(name)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "属性不存在");
+    }
+    String propertyPath = id + "." + name;
+    List<String> dependents = graph(workspace).dependentsOf(propertyPath).stream()
+        .map(dependent -> dependent.kind() + " " + dependent.name())
+        .toList();
+    if (!dependents.isEmpty()) {
+      Map<String, Object> conflict = new LinkedHashMap<>();
+      conflict.put("path", propertyPath);
+      conflict.put("dependents", dependents);
+      conflict.put("message",
+          "属性 " + propertyPath + " 仍被以下依赖引用，无法删除：" + String.join(", ", dependents));
+      return ResponseEntity.status(HttpStatus.CONFLICT).body(conflict);
+    }
+    properties.remove(name);
+    return ResponseEntity.ok().build();
   }
 
   /**
@@ -229,7 +321,13 @@ public class ModelApiController {
   }
 
   /** 取或初始化某 Workspace 的草稿。 */
-  private Map<String, Map<String, String>> draft(String workspace) {
+  /**
+   * 取或初始化某 Workspace 的草稿。
+   *
+   * <p>包内可见：同一模块内其他控制器（关系、事件）需要读取对象类型定义，
+   * 但不应各自维护一份副本。
+   */
+  Map<String, Map<String, String>> draft(String workspace) {
     return draftsByWorkspace.computeIfAbsent(workspace, this::initialDraft);
   }
 

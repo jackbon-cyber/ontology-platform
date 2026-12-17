@@ -35,6 +35,12 @@ class ModelApiControllerIT {
   @Autowired
   private TestRestTemplate restTemplate;
 
+  /** 写操作需要可写身份，见 {@link ActorHeaders}。 */
+  @org.junit.jupiter.api.BeforeEach
+  void authenticateAsEditor() {
+    ActorHeaders.withEditor(restTemplate);
+  }
+
   /** 每个用例唯一的 Workspace，保证互不影响。 */
   private final String workspace = "ws-it-" + UUID.randomUUID();
 

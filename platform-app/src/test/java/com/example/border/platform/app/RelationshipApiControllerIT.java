@@ -40,7 +40,9 @@ class RelationshipApiControllerIT {
   private final String workspace = "ws-rel-" + UUID.randomUUID();
 
   private String url(String path) {
-    return "http://127.0.0.1:" + port + "/api/model" + path + "?workspace=" + workspace;
+    // 路径可能已带查询串（如 ?objectId=），此时必须用 & 连接。
+    String separator = path.contains("?") ? "&" : "?";
+    return "http://127.0.0.1:" + port + "/api/model" + path + separator + "workspace=" + workspace;
   }
 
   /** 创建一个合法关系类型。 */
@@ -102,22 +104,43 @@ class RelationshipApiControllerIT {
   }
 
   @Test
-  @DisplayName("录入关系实例后可按起点查询")
-  void createsRelationshipInstance() {
+  @DisplayName("端点对象不存在时录入关系实例返回 400")
+  void rejectsDanglingRelationshipInstance() {
     createRelationshipType("customer_owns_order", "order_of_customer");
 
     ResponseEntity<Map> response = restTemplate.postForEntity(
         url("/relationship-instances"), Map.of(
             "id", "rel-1",
             "relationshipType", "customer_owns_order",
-            "fromObjectId", "cust-1",
+            "fromObjectId", "cust-missing",
             "fromObjectType", "Customer",
-            "toObjectId", "order-1",
+            "toObjectId", "order-missing",
             "toObjectType", "Order"), Map.class);
 
     // 端点对象尚未在实例库中存在 -> 400（存储层拒绝悬空边）。
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(String.valueOf(response.getBody().get("message"))).contains("cust-1");
+    assertThat(String.valueOf(response.getBody().get("message"))).contains("cust-missing");
+  }
+
+  @Test
+  @DisplayName("端点对象存在时可录入关系实例并按端点查回")
+  void createsRelationshipInstanceBetweenExistingObjects() {
+    createRelationshipType("customer_owns_order", "order_of_customer");
+
+    ResponseEntity<Map> response = restTemplate.postForEntity(
+        url("/relationship-instances"), Map.of(
+            "id", "rel-ok",
+            "relationshipType", "customer_owns_order",
+            "fromObjectId", "cust-1",
+            "fromObjectType", "Customer",
+            "toObjectId", "order-1",
+            "toObjectType", "Order"), Map.class);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+    ResponseEntity<List> from = restTemplate.getForEntity(
+        url("/relationship-instances?objectId=cust-1"), List.class);
+    assertThat(from.getBody()).extracting(item -> ((Map<?, ?>) item).get("id"))
+        .contains("rel-ok");
   }
 
   @Test

@@ -4,8 +4,10 @@ import type {
   EventPublication,
   ModelChange,
   ModelGraph,
+  ObjectInstanceView,
   ObjectTypeDefinition,
   PublishPreview,
+  RelationshipInstance,
   RelationshipType,
   RuleSummary,
   ValidationIssue,
@@ -51,6 +53,10 @@ export interface ModelApi {
   addProperty?(objectTypeId: string, name: string, type: string): Promise<void>;
   updatePropertyType?(objectTypeId: string, name: string, type: string): Promise<void>;
   deleteProperty?(objectTypeId: string, name: string): Promise<void>;
+
+  // ---- 实例 ----
+  listInstances?(objectTypeId: string): Promise<ObjectInstanceView[]>;
+  listRelationshipsOf?(objectId: string): Promise<RelationshipInstance[]>;
 }
 
 /** 发布确认。 */
@@ -212,5 +218,36 @@ export class InMemoryModelApi implements ModelApi {
       throw new Error('属性不存在');
     }
     target.properties = target.properties.filter((item) => item.name !== name);
+  }
+
+  /** 内存桩里的实例，仅用于界面演示。 */
+  private readonly instances: ObjectInstanceView[] = [
+    {
+      id: 'cust-1',
+      objectType: 'Customer',
+      properties: { name: '华东制造', creditLevel: 3 },
+      version: 1,
+    },
+  ];
+
+  private readonly relationships: RelationshipInstance[] = [
+    {
+      id: 'rel-1',
+      relationshipType: 'customer_to_order',
+      fromObjectId: 'cust-1',
+      fromObjectType: 'Customer',
+      toObjectId: 'order-1',
+      toObjectType: 'Order',
+    },
+  ];
+
+  async listInstances(objectTypeId: string): Promise<ObjectInstanceView[]> {
+    return this.instances.filter((item) => item.objectType === objectTypeId);
+  }
+
+  async listRelationshipsOf(objectId: string): Promise<RelationshipInstance[]> {
+    return this.relationships.filter(
+      (item) => item.fromObjectId === objectId || item.toObjectId === objectId,
+    );
   }
 }

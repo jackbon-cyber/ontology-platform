@@ -3,8 +3,10 @@ import type {
   EventDefinition,
   EventPublication,
   ModelGraph,
+  ObjectInstanceView,
   ObjectTypeDefinition,
   PublishPreview,
+  RelationshipInstance,
   RelationshipType,
   RuleSummary,
   ValidationIssue,
@@ -38,7 +40,9 @@ export class HttpModelApi implements ModelApi {
   /** 拼出带 workspace 查询参数的完整地址。 */
   private url(path: string): string {
     const query = `workspace=${encodeURIComponent(this.workspace)}`;
-    return `${this.baseUrl}/api/model${path}?${query}`;
+    // 路径已带查询串时必须用 & 连接，否则会出现两个 ?，参数被吞进前一个值里。
+    const separator = path.includes('?') ? '&' : '?';
+    return `${this.baseUrl}/api/model${path}${separator}${query}`;
   }
 
   /** 统一处理响应：非 2xx 直接抛出，并把后端 message 带出来，避免界面只显示状态码。 */
@@ -167,6 +171,18 @@ export class HttpModelApi implements ModelApi {
     await this.write<unknown>(
       `/object-types/${encodeURIComponent(objectTypeId)}/properties/${encodeURIComponent(name)}`,
       'DELETE',
+    );
+  }
+
+  async listInstances(objectTypeId: string): Promise<ObjectInstanceView[]> {
+    return this.request<ObjectInstanceView[]>(
+      `/object-types/${encodeURIComponent(objectTypeId)}/instances`,
+    );
+  }
+
+  async listRelationshipsOf(objectId: string): Promise<RelationshipInstance[]> {
+    return this.request<RelationshipInstance[]>(
+      `/relationship-instances?objectId=${encodeURIComponent(objectId)}`,
     );
   }
 }

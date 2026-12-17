@@ -48,17 +48,29 @@ public class RelationshipApiController {
   /** 对象类型是否存在，复用模型控制器的草稿定义。 */
   private final ModelApiController models;
 
+  /** 已预置过演示数据的 Workspace，避免重复写入。 */
+  private final java.util.Set<String> seededWorkspaces = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
   public RelationshipApiController(ModelApiController models) {
     this.models = models;
-    seedObjects();
   }
 
-  /** 预置两个实例，便于关系实例的录入演示与测试。 */
-  private void seedObjects() {
-    objects.save(WorkspaceId.of(DEFAULT_WORKSPACE),
-        new ObjectInstance("cust-1", "Customer", Map.of("name", "华东制造"), 1));
-    objects.save(WorkspaceId.of(DEFAULT_WORKSPACE),
-        new ObjectInstance("order-1", "Order", Map.of("amount", "12800"), 1));
+  /**
+   * 为某个 Workspace 预置演示实例。
+   *
+   * <p>为什么按 Workspace 惰性预置：对象实例按 Workspace 隔离，
+   * 只在默认 Workspace 写入会让其他 Workspace 查到空列表，
+   * 看上去像「实例浏览坏了」，实际是种子数据没写进去。
+   *
+   * @param workspace Workspace 标识
+   */
+  private void ensureSeeded(String workspace) {
+    if (!seededWorkspaces.add(workspace)) {
+      return;
+    }
+    WorkspaceId id = WorkspaceId.of(workspace);
+    objects.save(id, new ObjectInstance("cust-1", "Customer", Map.of("name", "华东制造"), 1));
+    objects.save(id, new ObjectInstance("order-1", "Order", Map.of("amount", "12800"), 1));
   }
 
   /**
@@ -164,6 +176,7 @@ public class RelationshipApiController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
     try {
+      ensureSeeded(workspace);
       relationships.save(WorkspaceId.of(workspace), instance);
     } catch (IllegalArgumentException exception) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -187,6 +200,7 @@ public class RelationshipApiController {
       return List.of();
     }
     WorkspaceId id = WorkspaceId.of(workspace);
+    ensureSeeded(workspace);
     List<RelationshipInstance> result = new ArrayList<>(relationships.findFrom(id, objectId));
     relationships.findTo(id, objectId).stream()
         .filter(relationship -> !result.contains(relationship))
@@ -209,6 +223,23 @@ public class RelationshipApiController {
     if (!exists) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "对象类型不存在: " + objectType);
     }
+  }
+
+  /**
+   * 按对象类型列出实例。
+   *
+   * <p>复用 {@link ObjectInstanceStore#listByType}，不重新实现过滤逻辑。
+   *
+   * @param id        对象类型标识
+   * @param workspace Workspace 标识
+   * @return 实例列表
+   */
+  @GetMapping("/object-types/{id}/instances")
+  public List<ObjectInstance> listInstances(
+      @PathVariable("id") String id,
+      @RequestParam(name = "workspace", required = false, defaultValue = DEFAULT_WORKSPACE) final String workspace) {
+    ensureSeeded(workspace);
+    return objects.listByType(WorkspaceId.of(workspace), id);
   }
 
   /**

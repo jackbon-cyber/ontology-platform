@@ -40,6 +40,28 @@ class WorkspaceIsolationArchitectureTest {
   }
 
   @Test
+  @DisplayName("仓储 SQL 必须显式带 workspace_id 过滤")
+  void repositorySqlMustFilterByWorkspace() throws Exception {
+    // 「不得持有 Connection」只是手段，真正要保证的是每次读写都限定在单个 Workspace。
+    // 这里直接检查 SQL 常量文本，比依赖类结构更贴近意图。
+    java.nio.file.Path repositoryFile = java.nio.file.Path.of(
+        "src/main/java/com/example/border/platform/model/relationship/"
+            + "JdbcRelationshipTypeRepository.java");
+    String source = java.nio.file.Files.readString(repositoryFile);
+    long statements = source.lines().filter(line -> line.matches(".*(SELECT|INSERT|DELETE|UPDATE).*"))
+        .filter(line -> line.contains("relationship_type"))
+        .count();
+    long scoped = source.lines().filter(line -> line.contains("workspace_id")).count();
+
+    org.assertj.core.api.Assertions.assertThat(statements)
+        .as("仓储应包含多条 SQL 语句")
+        .isGreaterThan(0);
+    org.assertj.core.api.Assertions.assertThat(scoped)
+        .as("每条 SQL 都必须带 workspace_id 过滤")
+        .isGreaterThanOrEqualTo(statements);
+  }
+
+  @Test
   @DisplayName("主代码不得依赖测试类")
   void mainClassesMustNotDependOnTestClasses() {
     ArchRule rule = noClasses()

@@ -1,24 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Alert, Button, Descriptions, Empty, Layout, List, Modal, Table, Tabs, Tag, Typography,
-} from 'antd';
+import { Descriptions, Empty, Layout, List, Modal, Table, Tabs, Tag, Typography } from 'antd';
 import type { ImpactItem, ModelChange, ObjectTypeDefinition, ValidationIssue } from '../api/types';
 import type { ModelApi } from '../api/client';
+import { ObjectTypePanel } from './ObjectTypePanel';
 import { PropertyPanel } from './PropertyPanel';
 import { RelationPanel } from './RelationPanel';
 import { GraphView } from './GraphView';
 import { EventPanel } from './EventPanel';
 import { RuleActionPanel } from './RuleActionPanel';
+import { InstancePanel } from './InstancePanel';
+import { ValidationPanel } from './ValidationPanel';
 
 const { Sider, Content } = Layout;
-const { Text, Title } = Typography;
+const { Title } = Typography;
 
 /** 三栏工作台 Props。 */
 interface StudioProps {
   api: ModelApi;
 }
 
-/** 三栏建模工作台：左栏选对象、中栏聚焦、右栏属性与发布。 */
+/**
+ * 三栏建模工作台：只负责布局与状态编排。
+ *
+ * <p>每块渲染细节都在独立面板组件里：
+ * 左栏 {@link ObjectTypePanel}、右栏 {@link ValidationPanel}、
+ * 中栏标签页各自独立，便于单独测试与替换。
+ */
 export function Studio({ api }: StudioProps) {
   const [objects, setObjects] = useState<{ id: string; name: string }[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -58,44 +65,20 @@ export function Studio({ api }: StudioProps) {
   }, [api]);
 
   const jumpToIssue = (issue: ValidationIssue) => {
-    const objectId = issue.path.split('.')[0];
-    setSelectedId(objectId);
+    setSelectedId(issue.path.split('.')[0]);
     setHighlightPath(issue.path);
   };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Sider width={240} theme="light">
-        <div style={{ padding: 16 }}>
-          <Title level={5}>对象类型</Title>
-          {error && (
-            <Alert
-              data-testid="backend-error"
-              type="error"
-              showIcon
-              message="后端不可用"
-              description={error}
-              action={<Button size="small" onClick={reloadObjects}>重试</Button>}
-              style={{ marginBottom: 8 }}
-            />
-          )}
-          <List
-            size="small"
-            dataSource={objects}
-            renderItem={(item) => (
-              <List.Item
-                key={item.id}
-                onClick={() => setSelectedId(item.id)}
-                style={{
-                  cursor: 'pointer',
-                  background: selectedId === item.id ? '#e6f4ff' : undefined,
-                }}
-              >
-                {item.name}
-              </List.Item>
-            )}
-          />
-        </div>
+        <ObjectTypePanel
+          objects={objects}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          error={error}
+          onRetry={reloadObjects}
+        />
       </Sider>
 
       <Content style={{ padding: 24, background: '#fff' }}>
@@ -116,9 +99,7 @@ export function Studio({ api }: StudioProps) {
             {
               key: 'object',
               label: '对象与属性',
-              children: (
-                <PropertyPanel api={api} objectType={detail} onChanged={reloadDetail} />
-              ),
+              children: <PropertyPanel api={api} objectType={detail} onChanged={reloadDetail} />,
             },
             {
               key: 'relation',
@@ -140,35 +121,17 @@ export function Studio({ api }: StudioProps) {
               label: '规则与动作',
               children: <RuleActionPanel api={api} />,
             },
+            {
+              key: 'instance',
+              label: '实例浏览',
+              children: <InstancePanel api={api} objectTypes={objects} />,
+            },
           ]}
         />
       </Content>
 
       <Sider width={360} theme="light">
-        <div style={{ padding: 16 }}>
-          <Title level={5}>校验结果</Title>
-          {issues.length === 0 ? (
-            <Text type="secondary">无校验错误</Text>
-          ) : (
-            <List
-              size="small"
-              dataSource={issues}
-              renderItem={(issue) => (
-                <List.Item key={issue.path}>
-                  <a onClick={() => jumpToIssue(issue)}>
-                    <Tag color={issue.severity === 'ERROR' ? 'red' : 'gold'}>{issue.severity}</Tag>
-                    {issue.path}: {issue.message}
-                  </a>
-                </List.Item>
-              )}
-            />
-          )}
-          <div style={{ marginTop: 24 }}>
-            <Button type="primary" onClick={openPreview}>
-              发布确认
-            </Button>
-          </div>
-        </div>
+        <ValidationPanel issues={issues} onJump={jumpToIssue} onPreview={openPreview} />
       </Sider>
 
       <Modal

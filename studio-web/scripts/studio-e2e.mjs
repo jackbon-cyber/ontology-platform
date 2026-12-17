@@ -248,6 +248,14 @@ async function runBrowserChecks() {
     await propertyPanel.waitFor({ timeout: 10000 });
     check(true, '属性面板可打开');
 
+    // 实例浏览：来自 /api/model/object-types/{id}/instances 与关系实例端点。
+    await page.getByRole('tab', { name: '实例浏览' }).click();
+    const instancePanel = page.getByTestId('instance-panel');
+    await instancePanel.waitFor({ timeout: 10000 });
+    await instancePanel.getByText('cust-1', { exact: true }).first().click();
+    await instancePanel.getByText('华东制造').waitFor({ timeout: 10000 });
+    check(true, '实例浏览可打开详情并显示属性值');
+
     log('步骤 7：无页面级 JS 异常（fetch 绑定等运行时缺陷）');
     check(failures.length === 0, `无页面异常${failures.length ? '：' + failures.join('; ') : ''}`);
 

@@ -250,6 +250,32 @@ npm run e2e
 
 成功标志：`STUDIO E2E: ALL CHECKS PASSED`，截图保存在 `target/e2e-screenshots/studio-e2e.png`。
 
+### 5. Studio 五要素持久化验收（真实 PostgreSQL）
+
+`002_studio_entities.sql` 建立关系类型、关系实例、事件定义与事件发布四张表，
+并沿用 001 的租户 RLS 策略。两条验收路径：
+
+```powershell
+# 路径 1：SQL 层断言（约束、RLS、只追加、可重复执行）
+docker run -d --name ontology-pg -e POSTGRES_PASSWORD=postgres `
+  -e POSTGRES_DB=ontology -p 55432:5432 postgres:16
+# 依次执行 001、002，再执行验收脚本
+docker cp platform-model\src\main\resources\migrations\001_tenant_isolation.sql ontology-pg:/m1.sql
+docker cp platform-model\src\main\resources\migrations\002_studio_entities.sql ontology-pg:/m2.sql
+docker cp scripts\studio-persistence-e2e.sql ontology-pg:/e2e.sql
+docker exec ontology-pg psql -U postgres -d ontology -v ON_ERROR_STOP=1 -f /m1.sql
+docker exec ontology-pg psql -U postgres -d ontology -v ON_ERROR_STOP=1 -f /m2.sql
+docker exec ontology-pg psql -U postgres -d ontology -v ON_ERROR_STOP=1 -f /e2e.sql
+
+# 路径 2：JDBC 仓储与内存实现跑同一套契约
+$env:ONTOLOGY_PG_URL="jdbc:postgresql://127.0.0.1:55432/ontology"
+$env:ONTOLOGY_PG_USER="postgres"; $env:ONTOLOGY_PG_PASSWORD="postgres"
+mvn -o verify -pl platform-model
+```
+
+成功标志：SQL 层输出 `STUDIO PERSISTENCE E2E: ALL ASSERTIONS PASSED`；
+未配置 `ONTOLOGY_PG_URL` 时 JDBC 契约测试自动跳过而不是失败。
+
 > 后端已开启 CORS（`WebCorsConfiguration`，仅放行本机来源）。
 > 前端 `fetch` 必须在构造时绑定 `globalThis`，否则浏览器会抛 `Illegal invocation`。
 > Vite 在 Windows 上默认只监听 IPv6 `::1`；联调脚本显式使用 `--host 127.0.0.1`，避免浏览器解析到 IPv4 时连接被拒。

@@ -26,6 +26,20 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
       "http://127.0.0.1:*"
   };
 
+  /** 审计存储：拦截器写入，{@code AuditController} 读取，必须是同一实例。 */
+  private final com.example.border.platform.security.audit.AppendOnlyAuditStore auditStore;
+
+  public WebCorsConfiguration(
+      com.example.border.platform.security.audit.AppendOnlyAuditStore auditStore) {
+    this.auditStore = auditStore;
+  }
+
+  /** 审计存储 bean。 */
+  @org.springframework.context.annotation.Bean
+  public static com.example.border.platform.security.audit.AppendOnlyAuditStore auditStore() {
+    return new com.example.border.platform.security.audit.AppendOnlyAuditStore();
+  }
+
   @Override
   public void addCorsMappings(CorsRegistry registry) {
     registry.addMapping("/api/**")
@@ -34,14 +48,10 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
         .allowedHeaders("*");
   }
 
-  /**
-   * 注册写操作授权拦截器。
-   *
-   * <p>只作用于模型 API：健康检查等运维端点不应被业务权限影响。
-   */
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
-    registry.addInterceptor(new WriteAuthorizationInterceptor(new WriteAuthorizer()))
+    registry.addInterceptor(new WriteAuthorizationInterceptor(
+            new WriteAuthorizer(), auditStore))
         .addPathPatterns("/api/model/**");
   }
 }

@@ -1,7 +1,10 @@
 package com.example.border.platform.app;
 
+import com.example.border.platform.app.security.WriteAuthorizationInterceptor;
+import com.example.border.platform.app.security.WriteAuthorizer;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
@@ -29,5 +32,16 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
         .allowedOriginPatterns(ALLOWED_ORIGIN_PATTERNS)
         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
         .allowedHeaders("*");
+  }
+
+  /**
+   * 注册写操作授权拦截器。
+   *
+   * <p>只作用于模型 API：健康检查等运维端点不应被业务权限影响。
+   */
+  @Override
+  public void addInterceptors(InterceptorRegistry registry) {
+    registry.addInterceptor(new WriteAuthorizationInterceptor(new WriteAuthorizer()))
+        .addPathPatterns("/api/model/**");
   }
 }

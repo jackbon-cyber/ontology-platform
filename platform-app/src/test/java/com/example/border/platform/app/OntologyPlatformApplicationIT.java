@@ -28,6 +28,12 @@ class OntologyPlatformApplicationIT {
   @Autowired
   private TestRestTemplate restTemplate;
 
+  /** 写操作需要可写身份，见 {@link ActorHeaders}。 */
+  @org.junit.jupiter.api.BeforeEach
+  void authenticateAsEditor() {
+    ActorHeaders.withEditor(restTemplate);
+  }
+
   @Test
   @DisplayName("服务真实启动并响应上下文构建请求")
   void buildsContextOverHttp() {

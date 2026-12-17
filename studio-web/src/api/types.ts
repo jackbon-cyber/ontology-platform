@@ -41,3 +41,66 @@ export interface ObjectTypeDefinition {
   name: string;
   properties: PropertyDefinition[];
 }
+
+/** 关系类型定义（模型层的边）。 */
+export interface RelationshipType {
+  id: string;
+  sourceObjectType: string;
+  targetObjectType: string;
+  cardinality: 'ONE_TO_ONE' | 'ONE_TO_MANY' | 'MANY_TO_ONE' | 'MANY_TO_MANY';
+  reverseName: string;
+}
+
+/** 关系实例（两个具体对象之间的边）。 */
+export interface RelationshipInstance {
+  id: string;
+  relationshipType: string;
+  fromObjectId: string;
+  fromObjectType: string;
+  toObjectId: string;
+  toObjectType: string;
+}
+
+/** 事件定义。 */
+export interface EventDefinition {
+  id: string;
+  name: string;
+  triggerObjectType: string;
+  payloadSchema: Record<string, string>;
+}
+
+/** 事件发布记录。 */
+export interface EventPublication {
+  eventId: string;
+  payload: Record<string, unknown>;
+  publishedAt: string;
+}
+
+/** 规则摘要。 */
+export interface RuleSummary {
+  name: string;
+  version: string;
+  expression: string;
+  output: string;
+}
+
+/** 动作摘要。 */
+export interface ActionSummary {
+  id: string;
+  name: string;
+  target: string;
+}
+
+/** 图视图的节点与边。 */
+export interface ModelGraph {
+  nodes: string[];
+  edges: { id: string; source: string; target: string; label: string }[];
+}
+
+/** 对象实例。 */
+export interface ObjectInstanceView {
+  id: string;
+  objectType: string;
+  properties: Record<string, unknown>;
+  version: number;
+}

@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Descriptions, Empty, Layout, List, Modal, Table, Tag, Typography } from 'antd';
+import {
+  Alert, Button, Descriptions, Empty, Layout, List, Modal, Table, Tabs, Tag, Typography,
+} from 'antd';
 import type { ImpactItem, ModelChange, ObjectTypeDefinition, ValidationIssue } from '../api/types';
 import type { ModelApi } from '../api/client';
+import { PropertyPanel } from './PropertyPanel';
+import { RelationPanel } from './RelationPanel';
+import { GraphView } from './GraphView';
+import { EventPanel } from './EventPanel';
+import { RuleActionPanel } from './RuleActionPanel';
 
 const { Sider, Content } = Layout;
 const { Text, Title } = Typography;
@@ -21,19 +28,30 @@ export function Studio({ api }: StudioProps) {
     null,
   );
   const [highlightPath, setHighlightPath] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    void api.listObjectTypes().then(setObjects);
-    void api.validate().then(setIssues);
+  const reloadObjects = useCallback(() => {
+    setError(null);
+    void api.listObjectTypes()
+      .then(setObjects)
+      .catch((cause: unknown) =>
+        setError(cause instanceof Error ? cause.message : String(cause)));
+    void api.validate().then(setIssues).catch(() => setIssues([]));
   }, [api]);
 
-  useEffect(() => {
+  useEffect(reloadObjects, [reloadObjects]);
+
+  const reloadDetail = useCallback(() => {
     if (!selectedId) {
       setDetail(null);
       return;
     }
-    void api.getObjectType(selectedId).then(setDetail);
+    void api.getObjectType(selectedId).then(setDetail).catch(
+      (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
+    );
   }, [api, selectedId]);
+
+  useEffect(reloadDetail, [reloadDetail]);
 
   const openPreview = useCallback(() => {
     void api.previewPublish().then(setPreview);
@@ -50,6 +68,17 @@ export function Studio({ api }: StudioProps) {
       <Sider width={240} theme="light">
         <div style={{ padding: 16 }}>
           <Title level={5}>对象类型</Title>
+          {error && (
+            <Alert
+              data-testid="backend-error"
+              type="error"
+              showIcon
+              message="后端不可用"
+              description={error}
+              action={<Button size="small" onClick={reloadObjects}>重试</Button>}
+              style={{ marginBottom: 8 }}
+            />
+          )}
           <List
             size="small"
             dataSource={objects}
@@ -68,18 +97,53 @@ export function Studio({ api }: StudioProps) {
           />
         </div>
       </Sider>
+
       <Content style={{ padding: 24, background: '#fff' }}>
         <Title level={4}>模型聚焦</Title>
         {detail ? (
-          <Descriptions bordered column={1} size="small">
+          <Descriptions bordered column={1} size="small" style={{ marginBottom: 16 }}>
             <Descriptions.Item label="标识">{detail.id}</Descriptions.Item>
             <Descriptions.Item label="名称">{detail.name}</Descriptions.Item>
             <Descriptions.Item label="属性数">{detail.properties.length}</Descriptions.Item>
           </Descriptions>
         ) : (
-          <Empty description="请选择对象类型" />
+          <Empty description="请选择对象类型" style={{ marginBottom: 16 }} />
         )}
+
+        <Tabs
+          defaultActiveKey="object"
+          items={[
+            {
+              key: 'object',
+              label: '对象与属性',
+              children: (
+                <PropertyPanel api={api} objectType={detail} onChanged={reloadDetail} />
+              ),
+            },
+            {
+              key: 'relation',
+              label: '关系',
+              children: <RelationPanel api={api} objectTypes={objects} />,
+            },
+            {
+              key: 'graph',
+              label: '关系图',
+              children: <GraphView api={api} />,
+            },
+            {
+              key: 'event',
+              label: '事件',
+              children: <EventPanel api={api} objectTypes={objects} />,
+            },
+            {
+              key: 'rule',
+              label: '规则与动作',
+              children: <RuleActionPanel api={api} />,
+            },
+          ]}
+        />
       </Content>
+
       <Sider width={360} theme="light">
         <div style={{ padding: 16 }}>
           <Title level={5}>校验结果</Title>

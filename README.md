@@ -186,10 +186,31 @@ action_status=SUCCEEDED
 | GET | `/api/model/object-types/{id}` | Studio 中栏：对象类型详情 |
 | GET | `/api/model/validation` | Studio 右栏：模型校验 |
 | GET | `/api/model/publish-preview` | Studio 右栏：发布前变更与影响 |
-| POST | `/api/model/object-types/{id}/properties` | 覆盖某对象类型的属性 |
+| POST | `/api/model/object-types/{id}/properties` | 覆盖某对象类型的属性，或新增单个属性 |
+| PUT | `/api/model/object-types/{id}/properties/{name}` | 修改属性类型 |
+| DELETE | `/api/model/object-types/{id}/properties/{name}` | 删除属性；被规则/智能体引用时返回 409 并列出依赖方 |
+| GET/POST | `/api/model/relationship-types` | 关系类型列表 / 新建或更新 |
+| GET/DELETE | `/api/model/relationship-types/{id}` | 关系类型详情 / 删除 |
+| POST | `/api/model/relationship-instances` | 录入关系实例（两端对象必须存在） |
+| GET | `/api/model/relationship-instances?objectId=` | 按对象查询关系实例 |
+| GET | `/api/model/relationship-graph` | 图视图：对象类型节点 + 关系类型边 |
+| GET/POST | `/api/model/events` | 事件定义列表 / 新建（重名 409） |
+| GET | `/api/model/events/{id}` | 事件定义详情 |
+| PUT | `/api/model/events/{id}/payload` | 合并修改载荷 Schema |
+| POST | `/api/model/events/{id}/publish` | 发布一次事件 |
+| GET | `/api/model/events/{id}/publications` | 事件发布记录 |
+| GET | `/api/model/rules` | 规则列表 |
+| PUT | `/api/model/rules/{name}` | 修改规则表达式（语法非法 400，原值不变） |
+| POST | `/api/model/rules/{name}/evaluate` | 用给定事实评估规则 |
+| GET | `/api/model/actions` | 可执行动作清单 |
+| POST | `/api/model/actions/{id}/execute` | 触发动作（需幂等键） |
 | POST | `/api/model/publish` | 将当前草稿发布为基线版本 |
 
 > `/api/model/*` 均支持 `?workspace=<id>` 参数，默认 `ws-a`；模型按 Workspace 隔离。
+
+> **写操作需要身份**：`POST/PUT/DELETE /api/model/*` 统一经过 RBAC 拦截器，
+> 请求头需带 `X-Actor-Role: editor`（或 `admin`）与 `X-Actor-Id`，否则返回 403。
+> 读操作（GET）不需要。错误响应统一为 `{"status": 400, "message": "..."}`。
 
 ### 4. 前端
 
@@ -214,8 +235,9 @@ cd studio-web; npx vite --port 15173
 
 浏览器打开 `http://localhost:15173/` 后可验证：
 
-- 左栏列出对象类型（来自 `/api/model/object-types`）；
+- 左栏列出对象类型（来自 `/api/model/object-types`）；后端不可达时显示错误态与「重试」，而不是空列表；
 - 点击某项，中栏显示标识、名称与属性数（来自 `/api/model/object-types/{id}`）；
+- 中栏标签页覆盖本体的五要素：**对象与属性**、**关系**、**关系图**（`@xyflow/react` 渲染）、**事件**、**规则与动作**；
 - 右栏显示校验结果（`/api/model/validation`），有错误时点条目可跳到对应对象；
 - 点击「发布确认」弹出变更摘要与受影响清单（`/api/model/publish-preview`）。
 

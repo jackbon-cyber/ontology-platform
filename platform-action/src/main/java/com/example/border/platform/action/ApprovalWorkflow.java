@@ -39,17 +39,26 @@ public class ApprovalWorkflow {
     return require(id).approved();
   }
 
-  /** 待审批单数量。 */
+  /** 待审批单数量（不含已拒绝）。 */
   public int pendingCount() {
-    return (int) tickets.values().stream().filter(ticket -> !ticket.approved()).count();
+    return pendingTickets().size();
   }
 
-  /** 测试用：待审批单 id。 */
-  public List<String> pending() {
+  /** 待审批单详情：未批准且未拒绝（内存实现以拒绝理由非空判定已拒绝）。 */
+  public List<ApprovalTicket> pendingTickets() {
     return tickets.values().stream()
-        .filter(ticket -> !ticket.approved())
-        .map(ApprovalTicket::id)
+        .filter(ticket -> !ticket.approved() && ticket.reason() == null)
         .toList();
+  }
+
+  /** 待审批单 id（测试用，语义与 pendingTickets 一致：不含已拒绝）。 */
+  public List<String> pending() {
+    return pendingTickets().stream().map(ApprovalTicket::id).toList();
+  }
+
+  /** 查询审批单详情；不存在抛异常，供编排层展示待审项。 */
+  public ApprovalTicket ticket(String id) {
+    return require(id);
   }
 
   private ApprovalTicket require(String id) {

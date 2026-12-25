@@ -212,6 +212,9 @@ action_status=SUCCEEDED
 > 请求头需带 `X-Actor-Role: editor`（或 `admin`）与 `X-Actor-Id`，否则返回 403。
 > 读操作（GET）不需要。错误响应统一为 `{"status": 400, "message": "..."}`。
 
+> **Java 层审批查询**：`platform-action` 的 `ApprovalWorkflow` 提供 `pendingTickets()`（待审列表，含单据详情）
+> 与 `ticket(id)`（按 id 查单）供编排方使用；`pending()` 返回的 id 列表不含已拒绝单。
+
 ### 4. 前端
 
 ```powershell

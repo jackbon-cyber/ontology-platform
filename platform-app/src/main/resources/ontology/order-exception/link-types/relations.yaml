@@ -1,0 +1,9 @@
+links:
+  - id: ORDER_HAS_EXCEPTION
+    name: 订单关联异常工单
+    description: >
+      订单与其异常工单的一对多关联，动作前置条件与回读验证沿此关系定位工单。
+    source: oe_order
+    target: oe_order_exception_ticket
+    cardinality: one_to_many
+    permissions: {read: [order_operator, order_approver, admin], write: [order_approver]}

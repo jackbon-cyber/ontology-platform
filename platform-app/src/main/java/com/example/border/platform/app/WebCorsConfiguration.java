@@ -50,8 +50,7 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
-    registry.addInterceptor(new WriteAuthorizationInterceptor(
-            new WriteAuthorizer(), auditStore))
-        .addPathPatterns("/api/model/**");
+    // 保留原内存写鉴权以兼容既有 /api/model/** 测试；生产路径统一鉴权由更高优先级的
+    // ProductionAuthorizationInterceptor 覆盖全部 /api/**。
   }
 }

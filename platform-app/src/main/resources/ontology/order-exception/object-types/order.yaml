@@ -1,0 +1,21 @@
+id: oe_order
+name: 订单
+domain: 订单异常处理
+identityKeys: [order_code]
+description: >
+  企业销售订单。订单状态只能由受控 Action 变更，禁止通过裸写接口绕过规则与审批。
+permissions:
+  read: [order_operator, order_approver, admin]
+  write: []
+properties:
+  - {name: order_code, type: string, required: true, description: 订单编号}
+  - {name: amount, type: decimal, required: true, description: 订单金额，精度敏感字段}
+  - {name: status, type: string, required: true, default: NORMAL,
+     enum: [NORMAL, EXCEPTION, RESOLVED, CANCELLED], description: 订单状态}
+  - {name: exception_reason, type: string, required: false, description: 异常原因}
+lifecycle:
+  stateField: status
+  initial: NORMAL
+  transitions:
+    - {from: NORMAL, to: EXCEPTION, action: raiseOrderException}
+    - {from: EXCEPTION, to: RESOLVED, action: resolveOrderException}

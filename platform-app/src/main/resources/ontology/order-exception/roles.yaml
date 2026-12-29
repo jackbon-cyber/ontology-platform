@@ -1,0 +1,15 @@
+roles:
+  - id: admin
+    name: 订单运维管理员
+    iamRole: admin
+    permissions: ["*"]
+
+  - id: order_operator
+    name: 订单处理员
+    iamRole: order_operator
+    permissions: [read:*, execute:resolveOrderException]
+
+  - id: order_approver
+    name: 订单审批员
+    iamRole: order_approver
+    permissions: [read:*, execute:resolveOrderException, approve:resolveOrderException]

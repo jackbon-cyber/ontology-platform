@@ -1,0 +1,5 @@
+frozen:
+  - eventType: oe.order.resolved
+    producer: ORDER_OPS
+    consumers: [订单审计, FDE控制面]
+    payloadSchema: v1

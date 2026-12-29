@@ -1,12 +1,16 @@
 package com.example.border.platform.app;
 
 import com.example.border.platform.action.ActionOutcome;
+import com.example.border.platform.action.ActionRequest;
 import com.example.border.platform.agent.mcp.BusinessService;
-import com.example.border.platform.agent.mcp.McpResult;
 import com.example.border.platform.agent.mcp.McpServer;
 import com.example.border.platform.context.pipeline.ContextPackage;
+import com.example.border.platform.app.security.ProductionAuthorizationInterceptor;
+import com.example.border.platform.app.security.ProductionAuthorizationPolicy;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,18 +22,40 @@ import org.springframework.web.bind.annotation.RestController;
  * Agent 接入的 REST 入口。
  *
  * <p>这里不写业务逻辑：每个方法只做参数解包与委托，
- * 保证 REST、MCP、SDK 三条路径行为一致。
+ * 保证 REST、MCP、SDK 三条路径行为一致；生产路径动作按动作标识路由到
+ * 带持久化幂等与回读验证的编排器，避免与旧开发模式引擎混淆。
  */
 @RestController
 @RequestMapping("/api")
 public class AgentApiController {
 
+  /** 订单异常生产动作标识。 */
+  private static final String RESOLVE_ORDER_EXCEPTION = "resolveOrderException";
+
+  /** 租户声明字段名。 */
+  private static final String TENANT_FIELD = "tenant";
+
   private final BusinessService service;
   private final McpServer mcpServer;
+  private final OrderExceptionActionCoordinatorProvider actionProvider;
+  private final ProductionAuthorizationPolicy productionPolicy;
 
-  public AgentApiController(BusinessService service, McpServer mcpServer) {
+  /**
+   * 构造控制器。
+   *
+   * @param service 业务服务
+   * @param mcpServer MCP 服务
+   * @param actionProvider 订单异常生产编排器提供者（可为 null）
+   * @param productionPolicy 生产鉴权策略（仅生产模式注入）
+   */
+  @Autowired
+  public AgentApiController(BusinessService service, McpServer mcpServer,
+      @Autowired(required = false) OrderExceptionActionCoordinatorProvider actionProvider,
+      @Autowired(required = false) ProductionAuthorizationPolicy productionPolicy) {
     this.service = service;
     this.mcpServer = mcpServer;
+    this.actionProvider = actionProvider;
+    this.productionPolicy = productionPolicy;
   }
 
   /**
@@ -47,11 +73,41 @@ public class AgentApiController {
    * 执行动作。
    *
    * @param body 请求参数：action_id、idempotency_key
-   * @return 动作结果；高风险动作返回等待审批
+   * @param request HTTP 请求（携带已验证声明）
+   * @return 动作结果；订单异常动作走带幂等与回读的生产链
    */
   @PostMapping("/actions/execute")
-  public ResponseEntity<ActionOutcome> executeAction(@RequestBody Map<String, Object> body) {
+  public ResponseEntity<ActionOutcome> executeAction(
+      @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    enforceTenantScope(body, request);
+    if (RESOLVE_ORDER_EXCEPTION.equals(String.valueOf(body.get("action_id")))
+        && actionProvider != null && actionProvider.coordinator() != null) {
+      return ResponseEntity.ok(actionProvider.coordinator().execute(
+          new ActionRequest(
+              RESOLVE_ORDER_EXCEPTION,
+              String.valueOf(body.getOrDefault("idempotency_key", "")),
+              body)));
+    }
     return ResponseEntity.ok(service.executeAction(body));
+  }
+
+  /**
+   * 生产模式下强制校验请求体租户与已验证令牌声明一致。
+   *
+   * <p>防止合法低权主体通过篡改请求体中的 tenant 访问其他租户的订单实例。
+   */
+  private void enforceTenantScope(Map<String, Object> body, HttpServletRequest request) {
+    if (productionPolicy == null || !body.containsKey(TENANT_FIELD)) {
+      return;
+    }
+    Object claims = request.getAttribute(ProductionAuthorizationInterceptor.CLAIMS_ATTRIBUTE);
+    if (!(claims instanceof Map<?, ?> verified)) {
+      throw new SecurityException("缺少已验证身份声明");
+    }
+    String declaredTenant = String.valueOf(verified.get("tenant"));
+    if (!declaredTenant.equals(String.valueOf(body.get(TENANT_FIELD)))) {
+      throw new SecurityException("跨租户动作请求被拒绝");
+    }
   }
 
   /**
@@ -71,7 +127,7 @@ public class AgentApiController {
    * @return 调用结果
    */
   @PostMapping("/mcp/call")
-  public ResponseEntity<McpResult> callTool(@RequestBody Map<String, Object> body) {
+  public ResponseEntity<Object> callTool(@RequestBody Map<String, Object> body) {
     String tool = String.valueOf(body.get("tool"));
     @SuppressWarnings("unchecked")
     Map<String, Object> arguments = body.get("arguments") instanceof Map<?, ?> map

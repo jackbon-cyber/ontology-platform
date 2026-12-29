@@ -45,4 +45,18 @@ public class ApiExceptionHandler {
     body.put("message", exception.getMessage() == null ? "" : exception.getMessage());
     return ResponseEntity.badRequest().body(body);
   }
+
+  /**
+   * 处理跨租户与安全校验失败。
+   *
+   * @param exception 安全异常
+   * @return 403 与拒绝原因
+   */
+  @ExceptionHandler(SecurityException.class)
+  public ResponseEntity<Map<String, Object>> handleSecurityException(SecurityException exception) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("status", HttpStatus.FORBIDDEN.value());
+    body.put("message", exception.getMessage() == null ? "" : exception.getMessage());
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+  }
 }

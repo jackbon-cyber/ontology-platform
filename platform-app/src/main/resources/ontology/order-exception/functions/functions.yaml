@@ -1,0 +1,10 @@
+functions:
+  - id: assessOrderExceptionSeverity
+    name: 订单异常等级判定
+    kind: computed
+    inputs:
+      - {name: amount, type: decimal}
+      - {name: overdueDays, type: integer, default: 0}
+    implementation:
+      language: java
+      ref: com.example.border.platform.app.runtime.OrderExceptionSeverityFunction

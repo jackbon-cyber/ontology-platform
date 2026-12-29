@@ -1,0 +1,12 @@
+iamRoles:
+  - id: admin
+    name: 管理员
+    description: 订单异常本体的系统管理与配置
+
+  - id: order_operator
+    name: 订单处理员
+    description: 发起订单异常受控处理动作
+
+  - id: order_approver
+    name: 订单审批员
+    description: 审批高风险订单异常处理动作

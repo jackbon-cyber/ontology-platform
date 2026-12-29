@@ -1,0 +1,22 @@
+id: oe-order-exception
+version: 1.0.0
+domain: 订单异常处理
+owner: ORDER_OPS
+
+properties:
+  - shared.yaml
+
+objectTypes:
+  - order.yaml
+  - order-exception-ticket.yaml
+
+linkTypes:
+  - relations.yaml
+
+actionTypes:
+  - resolve-order-exception.yaml
+
+functions:
+  - functions.yaml
+
+roles: roles.yaml

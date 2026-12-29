@@ -1,0 +1,36 @@
+id: resolveOrderException
+name: 处理订单异常
+target: oe_order
+riskLevel: R2
+summary: >
+  由订单处理员在验证异常工单存在后，将订单状态推进至 RESOLVED 并写入处理结论；
+  执行后由生产回读器读取真实状态做验证。
+request:
+  properties:
+    - {name: order_code, type: string, required: true, description: 订单编号}
+    - {name: ticket_code, type: string, required: true, description: 异常工单编号}
+    - {name: idempotency_key, type: string, required: true, description: 幂等键}
+    - {name: resolution_note, type: string, required: true, description: 处理结论}
+    - {name: amount, type: decimal, required: false, description: 订单金额，用于风险评估}
+authorization:
+  allow: [order_operator, order_approver, admin]
+  deny: []
+  requireApproval: false
+effects:
+  update:
+    object: oe_order
+    set:
+      status: {const: RESOLVED}
+  links: []
+outcome:
+  field: request.order_code
+  outcomes:
+    - when: {exists: true}
+      then:
+        pendingActions: []
+        requiredApproval: []
+        events:
+          - {type: oe.order.resolved,
+             payload: {orderCode: {from: request.order_code},
+                       ticketCode: {from: request.ticket_code}}}
+auditLogFields: [order_code, ticket_code, resolution_note]

@@ -1,0 +1,23 @@
+id: oe_order_exception_ticket
+name: 订单异常工单
+domain: 订单异常处理
+identityKeys: [ticket_code]
+description: >
+  记录订单异常的事实、影响金额与处理结论，作为动作前置条件与回读验证依据。
+permissions:
+  read: [order_operator, order_approver, admin]
+  write: []
+properties:
+  - {name: ticket_code, type: string, required: true, description: 异常工单编号}
+  - {name: order_code, type: string, required: true, description: 关联订单编号}
+  - {name: severity, type: string, required: true,
+     enum: [LOW, MEDIUM, HIGH], description: 异常等级}
+  - {name: resolution_status, type: string, required: true, default: OPEN,
+     enum: [OPEN, IN_PROGRESS, RESOLVED, REJECTED], description: 处理状态}
+  - {name: resolution_note, type: string, required: false, description: 处理结论}
+lifecycle:
+  stateField: resolution_status
+  initial: OPEN
+  transitions:
+    - {from: OPEN, to: IN_PROGRESS, action: resolveOrderException}
+    - {from: IN_PROGRESS, to: RESOLVED, action: resolveOrderException}

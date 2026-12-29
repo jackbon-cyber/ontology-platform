@@ -6,9 +6,17 @@ spring:
     name: ontology-platform
 
 ontology:
-  # 单租户部署时全部 Workspace 归属默认租户；多租户由服务端会话解析，不读客户端请求头。
   default-tenant: default
   model-version: ontology-v3
+  production:
+    enabled: ${ONTOLOGY_PRODUCTION_ENABLED:false}
+  # 生产路径签名密钥必须由部署环境显式注入；缺失即 fail-closed 拒绝启动。
+  security:
+    signing-key: ${ONTOLOGY_SIGNING_KEY:}
+  datasource:
+    url: ${ONTOLOGY_DB_URL:jdbc:h2:mem:ontology_prod;DB_CLOSE_DELAY=-1}
+    user: ${ONTOLOGY_DB_USER:sa}
+    password: ${ONTOLOGY_DB_PASSWORD:}
 
 logging:
   level:

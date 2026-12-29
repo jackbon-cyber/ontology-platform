@@ -1,7 +1,10 @@
 package com.example.border.platform.security.audit;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +69,14 @@ public class AppendOnlyAuditStore {
   }
 
   private String hash(AuditEntry entry) {
-    return Integer.toHexString(Objects.hash(
-        entry.id(), entry.action(), entry.operator(), entry.timestamp(), entry.previousHash()));
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      String normalized = entry.id() + "|" + entry.action() + "|" + entry.operator()
+          + "|" + entry.timestamp() + "|" + entry.previousHash();
+      return HexFormat.of().formatHex(
+          digest.digest(normalized.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException exception) {
+      throw new AuditTamperException("密码学摘要算法不可用: " + exception.getMessage());
+    }
   }
 }

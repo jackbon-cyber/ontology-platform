@@ -1,0 +1,13 @@
+objectTypes:
+  - id: oe_order
+    name: 订单
+    domain: 订单异常处理
+    identityKeys: [order_code]
+    relationWhitelist:
+      - {link: ORDER_HAS_EXCEPTION, target: oe_order_exception_ticket}
+
+  - id: oe_order_exception_ticket
+    name: 订单异常工单
+    domain: 订单异常处理
+    identityKeys: [ticket_code]
+    relationWhitelist: []

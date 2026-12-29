@@ -30,6 +30,28 @@ public final class TenantRegistry {
     return tenants.get(TenantId.of(Tenant.DEFAULT_TENANT_ID));
   }
 
+  /**
+   * 租户是否已注册且启用。
+   *
+   * <p>为什么单独提供 exists 而不是让调用方捕获 tenant() 的异常：
+   * 授权检查是高频布尔判定，异常驱动控制流会把「未注册」误报成系统错误并污染日志。
+   * 未注册、空白或停用一律返回 false，由授权检查 fail-closed。
+   *
+   * @param tenantId 租户标识；可为空
+   * @return 已注册且启用返回 true
+   */
+  public boolean exists(String tenantId) {
+    if (tenantId == null || tenantId.isBlank()) {
+      return false;
+    }
+    try {
+      Tenant tenant = tenants.get(TenantId.of(tenantId));
+      return tenant != null && tenant.enabled();
+    } catch (RuntimeException invalid) {
+      return false;
+    }
+  }
+
   /** 按标识查租户。 */
   public Tenant tenant(TenantId tenantId) {
     Tenant tenant = tenants.get(tenantId);

@@ -47,10 +47,11 @@ public class McpServer {
       throw new McpException("未知 MCP 工具: " + tool);
     }
     // 参数转换只做透传；语义校验属于业务服务，协议层不重复实现。
+    // 无真实后端的工具显式失败，禁止用参数回显冒充成功。
     return switch (tool) {
       case "build_context" -> new McpResult(true, service.buildContext(arguments));
       case "execute_action" -> new McpResult(true, service.executeAction(arguments));
-      default -> new McpResult(true, Map.of("tool", tool, "arguments", arguments));
+      default -> throw new McpException("MCP 工具尚无真实后端实现: " + tool);
     };
   }
 }

@@ -3,6 +3,7 @@ package com.example.border.platform.app;
 import com.example.border.platform.action.ApprovalWorkflow;
 import com.example.border.platform.action.InMemoryActionAudit;
 import com.example.border.platform.agent.mcp.BusinessService;
+import com.example.border.platform.agent.mcp.McpJsonRpcHandler;
 import com.example.border.platform.agent.mcp.McpServer;
 import com.example.border.platform.agent.registry.AgentRegistry;
 import com.example.border.platform.app.runtime.OrderExceptionProductionService;
@@ -212,6 +213,32 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
   @Bean
   public McpServer mcpServer(BusinessService service) {
     return new McpServer(service);
+  }
+
+  /**
+   * 标准 MCP JSON-RPC 处理器。
+   *
+   * <p>生产模式下 {@code execute_action} 的订单异常动作路由到幂等+回读编排器；
+   * 编排器不存在（开发模式）或动作不匹配时返回 {@code null} 回落业务服务链路，
+   * 避免把未知动作误报为已执行。用 {@link org.springframework.beans.factory.ObjectProvider}
+   * 可选注入，避免开发模式因缺少生产 Bean 而启动失败。
+   */
+  @Bean
+  public McpJsonRpcHandler mcpJsonRpcHandler(McpServer mcpServer,
+      org.springframework.beans.factory.ObjectProvider<OrderExceptionActionCoordinatorProvider>
+          actionProvider) {
+    final OrderExceptionActionCoordinatorProvider provider = actionProvider.getIfAvailable();
+    return new McpJsonRpcHandler(mcpServer, arguments -> {
+      if (!"resolveOrderException".equals(String.valueOf(arguments.get("action_id")))
+          || provider == null || provider.coordinator() == null) {
+        return null;
+      }
+      return provider.coordinator().execute(
+          new com.example.border.platform.action.ActionRequest(
+              "resolveOrderException",
+              String.valueOf(arguments.getOrDefault("idempotency_key", "")),
+              arguments));
+    });
   }
 
   @Override

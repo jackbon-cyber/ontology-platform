@@ -3,6 +3,7 @@ package com.example.border.platform.app;
 import com.example.border.platform.action.ActionOutcome;
 import com.example.border.platform.action.ActionRequest;
 import com.example.border.platform.agent.mcp.BusinessService;
+import com.example.border.platform.agent.mcp.McpJsonRpcHandler;
 import com.example.border.platform.agent.mcp.McpServer;
 import com.example.border.platform.context.pipeline.ContextPackage;
 import com.example.border.platform.app.security.ProductionAuthorizationInterceptor;
@@ -37,6 +38,7 @@ public class AgentApiController {
 
   private final BusinessService service;
   private final McpServer mcpServer;
+  private final McpJsonRpcHandler jsonRpcHandler;
   private final OrderExceptionActionCoordinatorProvider actionProvider;
   private final ProductionAuthorizationPolicy productionPolicy;
 
@@ -50,10 +52,12 @@ public class AgentApiController {
    */
   @Autowired
   public AgentApiController(BusinessService service, McpServer mcpServer,
+      @Autowired(required = false) McpJsonRpcHandler jsonRpcHandler,
       @Autowired(required = false) OrderExceptionActionCoordinatorProvider actionProvider,
       @Autowired(required = false) ProductionAuthorizationPolicy productionPolicy) {
     this.service = service;
     this.mcpServer = mcpServer;
+    this.jsonRpcHandler = jsonRpcHandler != null ? jsonRpcHandler : new McpJsonRpcHandler(mcpServer);
     this.actionProvider = actionProvider;
     this.productionPolicy = productionPolicy;
   }
@@ -134,5 +138,23 @@ public class AgentApiController {
         ? (Map<String, Object>) map
         : Map.of();
     return ResponseEntity.ok(mcpServer.call(tool, arguments));
+  }
+
+  /**
+   * 标准 MCP JSON-RPC 2.0 入口。
+   *
+   * <p>为什么保留 REST 包装：既有客户端按 {@code /api/mcp/call} 接入，契约不得破坏；
+   * 标准客户端（SDK/IDE）按本端点接入。两者委托同一 {@link McpServer}，
+   * 生产模式下 {@code execute_action} 由处理器内的路由接管到幂等编排器。
+   *
+   * @param body JSON-RPC 请求体（jsonrpc、id、method、params）
+   * @param request HTTP 请求（携带已验证声明）
+   * @return JSON-RPC 响应体
+   */
+  @PostMapping("/mcp/jsonrpc")
+  public ResponseEntity<Map<String, Object>> jsonRpc(
+      @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    enforceTenantScope(body, request);
+    return ResponseEntity.ok(jsonRpcHandler.handle(body));
   }
 }

@@ -1,0 +1,24 @@
+links:
+  - id: CUSTOMER_HAS_ORDER
+    name: 客户关联订单
+    description: VIP 资格规则沿此关系汇总客户近 12 个月有效订单金额。
+    source: cv_customer
+    target: cv_order
+    cardinality: one_to_many
+    permissions: {read: [customer_operator, customer_approver, admin], write: [customer_approver]}
+
+  - id: CUSTOMER_HAS_CONTRACT
+    name: 客户关联合同
+    description: VIP 资格规则沿此关系检查未关闭重大违约。
+    source: cv_customer
+    target: cv_contract
+    cardinality: one_to_many
+    permissions: {read: [customer_operator, customer_approver, admin], write: [customer_approver]}
+
+  - id: CUSTOMER_USES_PRODUCT
+    name: 客户使用产品
+    description: VIP 升级后权益覆盖的已购产品。
+    source: cv_customer
+    target: cv_product
+    cardinality: many_to_many
+    permissions: {read: [customer_operator, customer_approver, admin], write: [customer_approver]}

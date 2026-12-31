@@ -1,0 +1,25 @@
+id: cv_customer
+name: 客户
+domain: 客户 VIP 升级
+identityKeys: [customer_code]
+description: >
+  企业客户主体。客户等级只能由受控 ChangeLevel 动作变更，
+  变更后须回读 CRM 同步结果验证业务成功。
+permissions:
+  read: [customer_operator, customer_approver, admin]
+  write: []
+properties:
+  - {name: customer_code, type: string, required: true, description: 客户编号}
+  - {name: level, type: string, required: true, default: STANDARD,
+     enum: [STANDARD, SILVER, GOLD, VIP], description: 客户等级}
+  - {name: annual_order_amount, type: decimal, required: true, description: 近 12 个月有效订单金额}
+  - {name: strategic_account, type: boolean, required: true, default: false, description: 是否战略客户}
+  - {name: major_breach_open, type: boolean, required: true, default: false, description: 是否存在未关闭重大违约}
+  - {name: crm_synced_level, type: string, required: false, description: CRM 同步后回读等级}
+lifecycle:
+  stateField: level
+  initial: STANDARD
+  transitions:
+    - {from: STANDARD, to: VIP, action: ChangeLevel}
+    - {from: SILVER, to: VIP, action: ChangeLevel}
+    - {from: GOLD, to: VIP, action: ChangeLevel}

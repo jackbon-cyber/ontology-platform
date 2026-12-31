@@ -1,0 +1,13 @@
+shared:
+  - {name: tenant_id, type: string, required: true, default: default,
+     description: 租户标识，跨主体隔离依据}
+  - {name: source_system, type: string, required: true, default: CRM,
+     description: 来源系统，用于证据溯源}
+  - {name: source_record_id, type: string, required: true,
+     description: 来源系统业务主键，用于重复导入幂等}
+  - {name: valid_from, type: datetime, required: true, auto: now}
+  - {name: valid_to, type: datetime, required: false}
+  - {name: object_version, type: integer, required: true, default: 1,
+     description: 乐观锁版本}
+  - {name: created_at, type: datetime, required: true, auto: now}
+  - {name: updated_at, type: datetime, required: true, auto: now}

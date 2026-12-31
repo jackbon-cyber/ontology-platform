@@ -1,0 +1,24 @@
+id: cv-customer-vip
+version: 1.0.0
+domain: 客户 VIP 升级
+owner: CUSTOMER_OPS
+
+properties:
+  - shared.yaml
+
+objectTypes:
+  - customer.yaml
+  - order.yaml
+  - contract.yaml
+  - product.yaml
+
+linkTypes:
+  - relations.yaml
+
+actionTypes:
+  - change-level.yaml
+
+functions:
+  - functions.yaml
+
+roles: roles.yaml

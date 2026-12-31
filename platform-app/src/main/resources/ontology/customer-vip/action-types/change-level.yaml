@@ -1,0 +1,34 @@
+id: ChangeLevel
+name: 变更客户等级
+target: cv_customer
+riskLevel: R2
+summary: >
+  在资格规则与审批门禁通过后，将客户等级升级至 VIP，并将结果同步至 CRM stub 供回读验证。
+request:
+  properties:
+    - {name: customer_code, type: string, required: true, description: 客户编号}
+    - {name: idempotency_key, type: string, required: true, description: 幂等键}
+    - {name: target_level, type: string, required: true, enum: [VIP], description: 目标等级}
+    - {name: annual_order_amount, type: decimal, required: false, description: 近 12 个月有效订单金额}
+authorization:
+  allow: [customer_operator, customer_approver, admin]
+  deny: []
+  requireApproval: false
+effects:
+  update:
+    object: cv_customer
+    set:
+      level: {const: VIP}
+  links: []
+outcome:
+  field: request.customer_code
+  outcomes:
+    - when: {exists: true}
+      then:
+        pendingActions: []
+        requiredApproval: []
+        events:
+          - {type: cv.customer.level_changed,
+             payload: {customerCode: {from: request.customer_code},
+                       targetLevel: {from: request.target_level}}}
+auditLogFields: [customer_code, target_level, idempotency_key]

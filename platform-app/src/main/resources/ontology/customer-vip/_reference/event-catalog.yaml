@@ -1,0 +1,5 @@
+frozen:
+  - eventType: cv.customer.level_changed
+    producer: CUSTOMER_OPS
+    consumers: [CRM 同步桩, FDE 审计控制面]
+    payloadSchema: v1

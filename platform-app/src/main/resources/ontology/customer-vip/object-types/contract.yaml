@@ -1,0 +1,14 @@
+id: cv_contract
+name: 合同
+domain: 客户 VIP 升级
+identityKeys: [contract_code]
+description: 客户合同与违约状态，存在未关闭重大违约时不得升级 VIP。
+permissions:
+  read: [customer_operator, customer_approver, admin]
+  write: []
+properties:
+  - {name: contract_code, type: string, required: true, description: 合同编号}
+  - {name: customer_code, type: string, required: true, description: 所属客户编号}
+  - {name: major_breach_open, type: boolean, required: true, default: false, description: 未关闭重大违约}
+  - {name: status, type: string, required: true, default: ACTIVE,
+     enum: [ACTIVE, TERMINATED], description: 合同状态}

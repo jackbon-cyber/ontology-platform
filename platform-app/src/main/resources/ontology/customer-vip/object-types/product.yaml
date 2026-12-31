@@ -1,0 +1,13 @@
+id: cv_product
+name: 产品
+domain: 客户 VIP 升级
+identityKeys: [product_code]
+description: 客户已购产品，用于权益范围展示。
+permissions:
+  read: [customer_operator, customer_approver, admin]
+  write: []
+properties:
+  - {name: product_code, type: string, required: true, description: 产品编号}
+  - {name: name, type: string, required: true, description: 产品名称}
+  - {name: benefit_tier, type: string, required: true, default: STANDARD,
+     enum: [STANDARD, GOLD, VIP], description: 权益档位}

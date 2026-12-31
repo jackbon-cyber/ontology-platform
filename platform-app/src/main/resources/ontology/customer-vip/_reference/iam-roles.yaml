@@ -1,0 +1,12 @@
+iamRoles:
+  - id: admin
+    name: 管理员
+    description: 客户 VIP 本体管理与配置
+
+  - id: customer_operator
+    name: 客户运营专员
+    description: 发起客户等级变更受控动作
+
+  - id: customer_approver
+    name: 客户审批员
+    description: 审批高风险客户等级变更动作

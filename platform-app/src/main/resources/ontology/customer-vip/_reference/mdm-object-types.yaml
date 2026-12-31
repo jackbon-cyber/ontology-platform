@@ -1,0 +1,27 @@
+objectTypes:
+  - id: cv_customer
+    name: 客户
+    domain: 客户 VIP 升级
+    identityKeys: [customer_code]
+    relationWhitelist:
+      - {link: CUSTOMER_HAS_ORDER, target: cv_order}
+      - {link: CUSTOMER_HAS_CONTRACT, target: cv_contract}
+      - {link: CUSTOMER_USES_PRODUCT, target: cv_product}
+
+  - id: cv_order
+    name: 订单
+    domain: 客户 VIP 升级
+    identityKeys: [order_code]
+    relationWhitelist: []
+
+  - id: cv_contract
+    name: 合同
+    domain: 客户 VIP 升级
+    identityKeys: [contract_code]
+    relationWhitelist: []
+
+  - id: cv_product
+    name: 产品
+    domain: 客户 VIP 升级
+    identityKeys: [product_code]
+    relationWhitelist: []

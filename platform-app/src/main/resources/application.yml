@@ -10,6 +10,8 @@ ontology:
   model-version: ontology-v3
   production:
     enabled: ${ONTOLOGY_PRODUCTION_ENABLED:false}
+  # 客户 VIP 域包开关：默认保留 order-exception 以兼容既有生产路径与测试。
+  active-domain: ${ONTOLOGY_ACTIVE_DOMAIN:order-exception}
   # 生产路径签名密钥必须由部署环境显式注入；缺失即 fail-closed 拒绝启动。
   security:
     signing-key: ${ONTOLOGY_SIGNING_KEY:}

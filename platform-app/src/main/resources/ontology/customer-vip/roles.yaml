@@ -1,0 +1,15 @@
+roles:
+  - id: admin
+    name: 客户域管理员
+    iamRole: admin
+    permissions: ["*"]
+
+  - id: customer_operator
+    name: 客户运营专员
+    iamRole: customer_operator
+    permissions: [read:*, execute:ChangeLevel]
+
+  - id: customer_approver
+    name: 客户审批员
+    iamRole: customer_approver
+    permissions: [read:*, execute:ChangeLevel, approve:ChangeLevel]

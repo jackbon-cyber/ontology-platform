@@ -49,10 +49,17 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
   /** 生产模式默认租户。 */
   private static final String DEFAULT_TENANT = "default";
 
-  /** 生产路径模型目录。 */
+  /** 生产路径模型目录（默认保持订单异常域，避免破坏既有测试与生产路径）。 */
   private static final String ONTOLOGY_DIR = "ontology/order-exception";
 
+  /** 客户 VIP 域模型目录。 */
+  private static final String CUSTOMER_VIP_ONTOLOGY_DIR = "ontology/customer-vip";
+
+  /** 客户 VIP 域开关值。 */
+  private static final String CUSTOMER_VIP_DOMAIN = "customer-vip";
+
   private final boolean productionEnabled;
+  private final String activeDomain;
   private final ProductionAuthorizationPolicy authorizationPolicy;
   private final ProductionOntologyStore productionStore;
   private final AppendOnlyAuditStore auditStore;
@@ -61,6 +68,7 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
    * 构造并校验生产配置；密钥缺失时 fail-closed。
    *
    * @param productionEnabled 是否启用生产路径
+   * @param activeDomain 激活域，默认 order-exception
    * @param signingKey 签名密钥
    * @param jdbcUrl JDBC URL
    * @param jdbcUser 数据库用户
@@ -69,12 +77,14 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
    */
   public OntologyPlatformApplication(
       @Value("${ontology.production.enabled:false}") boolean productionEnabled,
+      @Value("${ontology.active-domain:order-exception}") String activeDomain,
       @Value("${ontology.security.signing-key:}") String signingKey,
       @Value("${ontology.datasource.url:jdbc:h2:mem:order_exception;DB_CLOSE_DELAY=-1}") String jdbcUrl,
       @Value("${ontology.datasource.user:sa}") String jdbcUser,
       @Value("${ontology.datasource.password:}") String jdbcPassword,
       AppendOnlyAuditStore auditStore) {
     this.productionEnabled = productionEnabled;
+    this.activeDomain = activeDomain == null ? "" : activeDomain;
     this.auditStore = auditStore;
     if (!productionEnabled) {
       this.authorizationPolicy = null;
@@ -83,7 +93,8 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
     }
     this.authorizationPolicy = new ProductionAuthorizationPolicy(signingKey);
     this.productionStore = new ProductionOntologyStore(jdbcUrl, jdbcUser, jdbcPassword);
-    new com.example.border.ontology.loader.OntologyLoader().load(resolveOntologyDirectory());
+    new com.example.border.ontology.loader.OntologyLoader()
+        .load(resolveOntologyDirectory(activeDomain));
   }
 
   /**
@@ -138,6 +149,24 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
     return () -> service.actionCoordinator();
   }
 
+  /** 客户 VIP 域生产装配服务（仅生产模式且激活 customer-vip 域时注册）。 */
+  @Bean
+  @Conditional(value = ProductionEnabledCondition.class)
+  public com.example.border.platform.app.runtime.CustomerVipProductionService customerVipProductionService(
+      ApprovalWorkflow approvals, InMemoryActionAudit actionAudit) {
+    return new com.example.border.platform.app.runtime.CustomerVipProductionService(
+        productionStore, DEFAULT_TENANT, approvals, actionAudit,
+        new com.example.border.platform.app.runtime.CrmSyncStub());
+  }
+
+  /** 客户 VIP 域控制器（仅生产模式且激活 customer-vip 域时注册）。 */
+  @Bean
+  @Conditional(value = CustomerVipEnabledCondition.class)
+  public com.example.border.platform.app.web.CustomerVipController customerVipController(
+      com.example.border.platform.app.runtime.CustomerVipProductionService service) {
+    return new com.example.border.platform.app.web.CustomerVipController(service);
+  }
+
   /** 生产签名令牌策略（仅生产模式注册）。 */
   @Bean
   @Conditional(value = ProductionEnabledCondition.class)
@@ -163,6 +192,22 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
         org.springframework.core.type.AnnotatedTypeMetadata metadata) {
       return Boolean.parseBoolean(
           context.getEnvironment().getProperty("ontology.production.enabled", "false"));
+    }
+  }
+
+  /** 客户 VIP 域端点装配条件：生产模式且显式激活 customer-vip。 */
+  public static final class CustomerVipEnabledCondition
+      implements org.springframework.context.annotation.Condition {
+    private CustomerVipEnabledCondition() {}
+
+    @Override
+    public boolean matches(
+        org.springframework.context.annotation.ConditionContext context,
+        org.springframework.core.type.AnnotatedTypeMetadata metadata) {
+      return Boolean.parseBoolean(
+          context.getEnvironment().getProperty("ontology.production.enabled", "false"))
+          && CUSTOMER_VIP_DOMAIN.equals(
+              context.getEnvironment().getProperty("ontology.active-domain", "order-exception"));
     }
   }
 
@@ -263,12 +308,14 @@ public class OntologyPlatformApplication implements WebMvcConfigurer {
   }
 
   /** 解析权威模型目录，classpath jar 场景退化为工作目录资源路径。 */
-  private static Path resolveOntologyDirectory() {
+  private static Path resolveOntologyDirectory(String domain) {
+    String directory = CUSTOMER_VIP_DOMAIN.equals(domain)
+        ? CUSTOMER_VIP_ONTOLOGY_DIR : ONTOLOGY_DIR;
     try {
-      return Path.of(new ClassPathResource(ONTOLOGY_DIR + "/ontology.yaml")
+      return Path.of(new ClassPathResource(directory + "/ontology.yaml")
           .getFile().getAbsolutePath()).getParent();
     } catch (java.io.IOException exception) {
-      return Path.of("src/main/resources", ONTOLOGY_DIR);
+      return Path.of("src/main/resources", directory);
     }
   }
 }

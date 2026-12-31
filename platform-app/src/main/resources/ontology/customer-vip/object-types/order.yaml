@@ -1,0 +1,14 @@
+id: cv_order
+name: 订单
+domain: 客户 VIP 升级
+identityKeys: [order_code]
+description: 客户有效销售订单，金额用于 VIP 资格判定。
+permissions:
+  read: [customer_operator, customer_approver, admin]
+  write: []
+properties:
+  - {name: order_code, type: string, required: true, description: 订单编号}
+  - {name: customer_code, type: string, required: true, description: 所属客户编号}
+  - {name: amount, type: decimal, required: true, description: 订单金额，精度敏感字段}
+  - {name: status, type: string, required: true, default: EFFECTIVE,
+     enum: [EFFECTIVE, CANCELLED], description: 订单状态}

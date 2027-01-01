@@ -1,6 +1,6 @@
 # Enterprise Ontology Platform
 
-本体驱动的企业语义层：把数据源映射成业务对象与关系，再在其上提供语义查询、图遍历、规则/指标/状态机、三层权限、Agent 动作编排与多租户隔离。
+本体驱动的企业语义层：把数据源映射成业务对象与关系，再在其上提供语义查询、图遍历、规则/指标/状态机、三层权限、面向外部 Agent 的 MCP 工具暴露与受控动作执行、多租户隔离。本仓库不包含 Agent 智能体运行时与编排逻辑，智能体侧编排在 agentos-platform。
 
 - 后端：Java 21 · Maven 多模块（Spring Boot 3.3.5 BOM 管理依赖）
 - 前端：React 18 · TypeScript · Ant Design · React Flow（`studio-web`）

@@ -121,7 +121,8 @@ public final class CustomerVipProductionService {
                     customerCode, new com.example.border.platform.runtime.instance.ObjectInstance(
                         instance.id(), CUSTOMER_TYPE, properties, instance.version() + 1));
         });
-        String synced = crmSyncStub.syncLevel(customerCode, VIP_LEVEL);
+        boolean simulateDesync = Boolean.TRUE.equals(request.params().get("simulate_crm_desync"));
+        String synced = crmSyncStub.syncLevel(customerCode, simulateDesync ? "STANDARD" : VIP_LEVEL);
         idempotencyGate.markSucceeded(request.idempotencyKey());
         audit.record(CHANGE_LEVEL_ACTION, request.idempotencyKey());
         return Map.of("status", "SUCCEEDED", "customerCode", customerCode,
